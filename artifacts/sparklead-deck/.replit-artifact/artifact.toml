@@ -1,0 +1,31 @@
+kind = "slides"
+previewPath = "/sparklead-deck/"
+title = "SparkLead Project Deck"
+version = "1.0.0"
+id = "artifacts/sparklead-deck"
+router = "path"
+
+[[integratedSkills]]
+name = "slides"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/sparklead-deck/" ]
+localPort = 19895
+
+[services.development]
+run = "pnpm --filter @workspace/sparklead-deck run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/sparklead-deck", "run", "build" ]
+publicDir = "artifacts/sparklead-deck/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "19895"
+BASE_PATH = "/sparklead-deck/"

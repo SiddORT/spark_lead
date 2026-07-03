@@ -12,3 +12,9 @@ id = "4lH5FS8Bt7QGj8iZOmrPI"
 uri = "file://docs/password-flows-guide.md"
 type = "text"
 title = "Spark Lead Hub — Password Setting & Reset Guide"
+
+[[outputs]]
+id = "yguTylcKsh0xL2iMuqtXu"
+uri = "file://attached_assets/stock_images/workspace_minimal.jpg"
+type = "image"
+title = "minimal clean modern desk workspace with computer monitor, light gray tones, bright airy office"

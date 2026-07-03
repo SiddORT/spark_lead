@@ -1,0 +1,146 @@
+[
+  {
+    "id": "20fb28e8-bd92-4062-9348-66ba736a7581",
+    "position": 1,
+    "filepath": "src/pages/slides/Title.tsx",
+    "title": "SparkLead",
+    "description": "Title slide with brand headline and workspace image",
+    "speakerNotes": ""
+  },
+  {
+    "id": "34894292-44c7-423c-86db-7d47cfd682f6",
+    "position": 2,
+    "filepath": "src/pages/slides/Overview.tsx",
+    "title": "Product Overview",
+    "description": "What SparkLead is and its four core capabilities",
+    "speakerNotes": ""
+  },
+  {
+    "id": "8c7e536f-47b2-45df-96e4-5a1d120ed113",
+    "position": 3,
+    "filepath": "src/pages/slides/Lifecycle.tsx",
+    "title": "The Lead Lifecycle",
+    "description": "Capture, Qualify, Progress, Close journey",
+    "speakerNotes": ""
+  },
+  {
+    "id": "5c64c141-6a3e-47f7-b9c9-50ed6a14fe65",
+    "position": 4,
+    "filepath": "src/pages/slides/Dashboard.tsx",
+    "title": "Dashboard",
+    "description": "Stat cards, charts, lead table, and global search",
+    "speakerNotes": ""
+  },
+  {
+    "id": "1dcb4dac-a577-485a-ad47-32f32447e13b",
+    "position": 5,
+    "filepath": "src/pages/slides/Kanban.tsx",
+    "title": "Kanban Pipeline",
+    "description": "Drag-and-drop board with configurable stages",
+    "speakerNotes": ""
+  },
+  {
+    "id": "caa7d6ef-65bb-453d-85ca-053a2e1f855f",
+    "position": 6,
+    "filepath": "src/pages/slides/LeadDetail.tsx",
+    "title": "Lead Detail Sheet",
+    "description": "360-degree lead view: deal info, timeline, notes, documents",
+    "speakerNotes": ""
+  },
+  {
+    "id": "55adc8a0-fd03-4c2f-b3e9-cc83e1876d2b",
+    "position": 7,
+    "filepath": "src/pages/slides/FollowUp.tsx",
+    "title": "Follow-Up System",
+    "description": "Overdue, Today, Upcoming urgency and reminders",
+    "speakerNotes": ""
+  },
+  {
+    "id": "346ab38d-55e3-4646-8138-61decd4be041",
+    "position": 8,
+    "filepath": "src/pages/slides/Documents.tsx",
+    "title": "Documents",
+    "description": "Stage-tagged uploads with cloud storage",
+    "speakerNotes": ""
+  },
+  {
+    "id": "30bf1984-6adf-43cf-9549-afdb7a63c2ab",
+    "position": 9,
+    "filepath": "src/pages/slides/Timeline.tsx",
+    "title": "Activity Timeline",
+    "description": "Automatic per-lead activity feed",
+    "speakerNotes": ""
+  },
+  {
+    "id": "ea5f6656-590d-48ad-a076-6dd5daaec204",
+    "position": 10,
+    "filepath": "src/pages/slides/Notifications.tsx",
+    "title": "Notifications",
+    "description": "In-app alerts, email, and header bell",
+    "speakerNotes": ""
+  },
+  {
+    "id": "eed8df76-e008-42f1-bd8a-ef5a02e25b0c",
+    "position": 11,
+    "filepath": "src/pages/slides/Analytics.tsx",
+    "title": "Analytics",
+    "description": "Conversion, win/loss trends, kill reasons",
+    "speakerNotes": ""
+  },
+  {
+    "id": "03afc97d-55c1-4337-be65-883dd6bcfa39",
+    "position": 12,
+    "filepath": "src/pages/slides/Team.tsx",
+    "title": "Team Management",
+    "description": "Roles, approval onboarding, instant revocation",
+    "speakerNotes": ""
+  },
+  {
+    "id": "3f3c3429-597a-4b07-b470-91cdf33b60c4",
+    "position": 13,
+    "filepath": "src/pages/slides/Permissions.tsx",
+    "title": "Permission Matrix",
+    "description": "Per-resource CRUD control with live sync",
+    "speakerNotes": ""
+  },
+  {
+    "id": "effdc869-a039-47ba-ae80-b49ee0fb7096",
+    "position": 14,
+    "filepath": "src/pages/slides/Audit.tsx",
+    "title": "Audit Trail",
+    "description": "System-wide immutable action log",
+    "speakerNotes": ""
+  },
+  {
+    "id": "eb87e3c9-3694-4090-b2e4-5bba0bbe4fd8",
+    "position": 15,
+    "filepath": "src/pages/slides/MasterData.tsx",
+    "title": "Master Data",
+    "description": "Companies, services, and pipeline stage configuration",
+    "speakerNotes": ""
+  },
+  {
+    "id": "c35823db-c276-4a97-bcdd-d5aca0a85d44",
+    "position": 16,
+    "filepath": "src/pages/slides/Experience.tsx",
+    "title": "Experience",
+    "description": "Themes, responsive layouts, accessibility",
+    "speakerNotes": ""
+  },
+  {
+    "id": "baf8f3e1-fce3-42a3-83bf-d96327864091",
+    "position": 17,
+    "filepath": "src/pages/slides/Technology.tsx",
+    "title": "Technology",
+    "description": "React, Express, PostgreSQL, JWT stack",
+    "speakerNotes": ""
+  },
+  {
+    "id": "99787d43-3784-4d19-8d59-a682f3233611",
+    "position": 18,
+    "filepath": "src/pages/slides/Closing.tsx",
+    "title": "Closing",
+    "description": "Dark closing slide with team access lockup",
+    "speakerNotes": ""
+  }
+]
