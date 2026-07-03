@@ -2056,6 +2056,8 @@ a:hover { opacity: 0.85; }
 }
 .timeline-body {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding-bottom: var(--sp-4);
   padding-top: 4px;
 }
@@ -3843,7 +3845,8 @@ a:hover { opacity: 0.85; }
 /* Status pills — readable on both light & dark surfaces */
 .bell-pill {
   border-radius: 6px;
-  padding: 2px 8px;
+  padding: 0 8px;
+  height: 20px;
   font-size: 10px;
   font-weight: 700;
   white-space: nowrap;
@@ -3851,7 +3854,7 @@ a:hover { opacity: 0.85; }
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  line-height: 1.4;
+  line-height: 1;
 }
 .bell-pill svg { flex-shrink: 0; }
 .bell-pill--overdue  { background: hsl(0   78% 50% / 0.14); color: hsl(0   78% 50%); }

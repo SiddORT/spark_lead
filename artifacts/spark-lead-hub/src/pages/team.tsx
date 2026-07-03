@@ -265,10 +265,11 @@ export function Team() {
                   <td>
                     <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
                       <div className="avatar">{m.displayName[0]}</div>
-                      <div>
-                        <div style={{ fontWeight: 600, color: "var(--text-primary)", fontSize: "var(--text-sm)" }}>{m.displayName}</div>
-                        <div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", display: "flex", alignItems: "center", gap: 4 }}>
-                          <Mail size={10} /> {m.email}
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ fontWeight: 600, color: "var(--text-primary)", fontSize: "var(--text-sm)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={m.displayName}>{m.displayName}</div>
+                        <div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", display: "flex", alignItems: "center", gap: 4, minWidth: 0 }}>
+                          <Mail size={10} style={{ flexShrink: 0 }} />
+                          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={m.email}>{m.email}</span>
                         </div>
                       </div>
                     </div>

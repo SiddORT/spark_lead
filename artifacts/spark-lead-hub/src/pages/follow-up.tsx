@@ -544,7 +544,7 @@ export function FollowUp() {
                       >
                         {/* Lead Name */}
                         <td>
-                          <div style={{ fontWeight: 600, color: "var(--text-primary)", fontSize: "var(--text-sm)" }}>
+                          <div style={{ fontWeight: 600, color: "var(--text-primary)", fontSize: "var(--text-sm)", overflowWrap: "anywhere" }}>
                             {lead.leadName}
                           </div>
                           {leadIsOverdue && (

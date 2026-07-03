@@ -18,3 +18,15 @@ id = "yguTylcKsh0xL2iMuqtXu"
 uri = "file://attached_assets/stock_images/workspace_minimal.jpg"
 type = "image"
 title = "minimal clean modern desk workspace with computer monitor, light gray tones, bright airy office"
+
+[[outputs]]
+id = "_u4cVg0X9bKRNRiRKCOZm"
+uri = "file://.local/outputs/Spark-Lead-Hub.pptx"
+type = "slides"
+title = "Spark Lead Hub.pptx"
+
+[[outputs]]
+id = "6ep5Jjhwcoe8ZHOcM1HfP"
+uri = "file://.local/outputs/Spark-Lead-Hub.pdf"
+type = "pdf"
+title = "Spark Lead Hub.pdf"

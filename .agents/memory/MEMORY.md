@@ -1,3 +1,4 @@
 - [Lead timeline rendering traps](lead-timeline-rendering.md) — timeline branches go in TimelineTab (ActivityLog is dead code); doc deleted-state must derive from the activities feed, not a separate query.
 - [Generated API hook signatures](generated-api-hooks.md) — orval hooks take one options arg; extra args silently ignored, so 'fixing' calls can activate dead polling behavior.
+- [Notification bell panel layout](notification-panel-layout.md) — overlap reports weren't reproducible; missing user row is data-driven (no deal handler), reproduce with stress data before rewriting CSS.
 - [Slides artifact setup quirks](slides-artifact-setup.md) — fresh scaffolds may need missing catalog entries added to pnpm-workspace.yaml; workflows are named `artifacts/<slug>: web`.
