@@ -116,7 +116,15 @@ function StatusForm({
   );
 }
 
-export function PipelineMaster() {
+import { ProjectPipeline } from "@/components/projects/pipeline";
+import { useAuth } from "@/components/auth-provider";
+export function PipelineMaster(){
+ const {hasPermission}=useAuth(); const lead=hasPermission('pipeline','read'),project=hasPermission('project_pipeline','read');
+ const [selected,set]=useState(false);const active=project&&(selected||!lead);
+ const tabs=lead&&project&&<div className="pj-tabs pj-config-tabs">{['Lead Pipeline Configuration','Project Pipeline Configuration'].map((label,i)=><button key={label} aria-pressed={active===!!i} onClick={()=>set(!!i)}>{label}</button>)}</div>;
+ return active?<ProjectPipeline tabs={tabs}/>:<LeadPipeline tabs={tabs}/>;
+}
+function LeadPipeline({tabs}:{tabs:React.ReactNode}) {
   const { data: stages = [], isLoading } = usePipelineStages();
   const createStage = useCreateStage();
   const updateStage = useUpdateStage();
@@ -175,6 +183,7 @@ export function PipelineMaster() {
         </button>
       </div>
 
+      {tabs}
       {/* Add Stage Form */}
       {addingStage && (
         <div style={{ marginBottom: "var(--space-4)" }}>

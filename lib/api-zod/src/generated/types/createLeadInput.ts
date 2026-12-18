@@ -8,6 +8,14 @@
 import type { CreateLeadInputLeadType } from "./createLeadInputLeadType";
 
 export interface CreateLeadInput {
+  /** @nullable */
+  pipelineStageId?: string | null;
+  /** @nullable */
+  pipelineStatusId?: string | null;
+  /** @nullable */
+  finalValue?: string | null;
+  /** @nullable */
+  closureNote?: string | null;
   leadName: string;
   description?: string | null;
   leadType?: CreateLeadInputLeadType;

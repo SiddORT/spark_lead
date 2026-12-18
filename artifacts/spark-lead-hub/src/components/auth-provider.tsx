@@ -1,3 +1,4 @@
+import * as apiKeys from "@workspace/api-client-react";
 import { createContext, useContext, useEffect, useRef, useCallback, useState, ReactNode } from "react";
 import { useGetMe, setUnauthorizedHandler } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -44,13 +45,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const pollRef         = useRef<NodeJS.Timeout | null>(null);
   const lastWriteRef    = useRef<number>(0);
   const tokenRef        = useRef(token);
-  const prevPermsRef    = useRef<PermissionMap | undefined>();
+  const prevPermsRef    = useRef<PermissionMap | undefined>(undefined);
   const activityChannel = useRef<BroadcastChannel | null>(null);
   const refreshingRef   = useRef(false);    // prevents idle-poll/countdown from logging the user out mid-refresh
   const showWarningRef  = useRef(false);    // mirror of showWarning for stale-closure-free reads inside the poll
 
   const { data: user, isLoading: loadingUser, error, refetch: refetchMe } = useGetMe({
-    query: {
+    query: { queryKey: apiKeys.getGetMeQueryKey(),
       enabled: !!token,
       retry: false,
       // Poll every 3 s for non-admin users.  Permissions are embedded in the
@@ -138,13 +139,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearAllTimers();
     setShowWarning(false);
     setCountdown(Math.floor(WARN_BEFORE / 1000));
+    queryClient.removeQueries({ predicate: q => String(q.queryKey[0]).startsWith("/api/projects") });
     setToken(null);
     try { localStorage.removeItem(ACTIVITY_KEY); } catch {}
     try { localStorage.setItem('slh_logout', String(Date.now())); } catch {}
     // Tag the redirect so /auth can show the right message
     const suffix = reason === 'inactivity' ? '?reason=inactivity' : reason === 'expired' ? '?reason=expired' : '';
     setLocation('/auth' + suffix);
-  }, [clearAllTimers, setToken, setLocation]);
+  }, [clearAllTimers, setToken, setLocation, queryClient]);
 
   // Register global 401 handler — any API call returning 401 triggers sign-out as "expired"
   useEffect(() => {

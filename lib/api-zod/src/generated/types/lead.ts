@@ -16,6 +16,24 @@ import type { LeadStage } from "./leadStage";
 import type { LeadStrategicTier } from "./leadStrategicTier";
 
 export interface Lead {
+  /** @nullable */
+  pipelineStageId?: string | null;
+  /** @nullable */
+  pipelineStatusId?: string | null;
+  /** @nullable */
+  finalValue?: string | null;
+  /** @nullable */
+  closureNote?: string | null;
+  /** @nullable */
+  stageName?: string | null;
+  /** @nullable */
+  stageColor?: string | null;
+  /** @nullable */
+  statusName?: string | null;
+  /** @nullable */
+  statusColor?: string | null;
+  statusIsWon?: boolean;
+  statusIsLost?: boolean;
   id: string;
   leadName: string;
   description?: string | null;

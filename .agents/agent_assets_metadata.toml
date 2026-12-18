@@ -6,27 +6,46 @@ id = "FEhszB8ZQaJ7bE63K6KZN"
 uri = "file://docs/auth-and-access-guide.md"
 type = "text"
 title = "Spark Lead Hub — Authentication & Access Guide"
+logical_id = "89b3cd6c-f47a-4e46-8fb7-82065cfb2ee1"
 
 [[outputs]]
 id = "4lH5FS8Bt7QGj8iZOmrPI"
 uri = "file://docs/password-flows-guide.md"
 type = "text"
 title = "Spark Lead Hub — Password Setting & Reset Guide"
+logical_id = "41d592bd-6c38-4e49-adb4-1053cd4e6ec7"
 
 [[outputs]]
 id = "yguTylcKsh0xL2iMuqtXu"
 uri = "file://attached_assets/stock_images/workspace_minimal.jpg"
 type = "image"
 title = "minimal clean modern desk workspace with computer monitor, light gray tones, bright airy office"
+logical_id = "144b9a38-a9bd-4e86-872d-20e2adba4dbb"
 
 [[outputs]]
 id = "_u4cVg0X9bKRNRiRKCOZm"
 uri = "file://.local/outputs/Spark-Lead-Hub.pptx"
 type = "slides"
 title = "Spark Lead Hub.pptx"
+logical_id = "7cb123d9-db87-40fa-a562-528368dee5ab"
 
 [[outputs]]
 id = "6ep5Jjhwcoe8ZHOcM1HfP"
 uri = "file://.local/outputs/Spark-Lead-Hub.pdf"
 type = "pdf"
 title = "Spark Lead Hub.pdf"
+logical_id = "7e3f38d4-6e2c-4a0b-bfee-30c006f90c8f"
+
+[[outputs]]
+id = "ZQ1v1ZQOIhVc3ORxjRN17"
+uri = "file://generated-artifacts/SparkLead-Projects-Report.html"
+type = "html"
+title = "SparkLead Projects — implementation and test report"
+description = "Architecture, migration results, 71 checks, browser screenshots, performance samples and verification gaps."
+logical_id = "e9aa5bb0-52a5-4943-9137-861f7e371951"
+content_hash = "sha256:9f5f8a1ecfcd004852752bfa046212100dfb5fff70cfeeddd1a3ac31e51b0984"
+size = 178011
+mtime_ms = 1797625771554
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/e9aa5bb0-52a5-4943-9137-861f7e371951/fecc9686-8fb3-4b69-bdc9-eff660287aea"
+storage_version_token = "1797625779142375"
+content_type = "text/html"

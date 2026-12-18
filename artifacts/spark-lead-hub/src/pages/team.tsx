@@ -1,3 +1,4 @@
+import * as apiKeys from "@workspace/api-client-react";
 import { useState, useMemo, useEffect } from "react";
 import {
   useGetTeamMembers, useUpdateTeamMember, useDeleteTeamMember,
@@ -39,7 +40,7 @@ export function Team() {
   const queryClient = useQueryClient();
 
   const { data: members = [] } = useGetTeamMembers();
-  const { data: pendingRequests = [] } = useGetAccessRequests({ status: "pending" }, { query: { enabled: isAdmin } });
+  const { data: pendingRequests = [] } = useGetAccessRequests({ status: "pending" }, { query: { queryKey: apiKeys.getGetAccessRequestsQueryKey({ status: "pending" }), enabled: isAdmin } });
 
   const updateMember = useUpdateTeamMember();
   const deleteMember = useDeleteTeamMember();

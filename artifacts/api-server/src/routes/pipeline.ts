@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { v4 as uuidv4 } from "uuid";
+import { convert } from "../lib/conversion";
 import { db } from "@workspace/db";
 import {
   pipelineStagesTable,
@@ -126,7 +127,7 @@ router.delete("/stages/:id", requireAuth, requirePermission("pipeline", "delete"
       .where(eq(leadsTable.pipelineStageId, req.params.id));
     const count = countResult[0]?.count ?? 0;
     if (count > 0) {
-      return res.status(400).json({
+      return void res.status(400).json({
         error: `Cannot delete — ${count} lead(s) are currently in this stage`,
       });
     }
@@ -178,11 +179,14 @@ router.patch("/statuses/:id", requireAuth, requirePermission("pipeline", "update
     if (sortOrder !== undefined) updates.sortOrder = sortOrder;
     if (isWon !== undefined) updates.isWon = isWon;
     if (isLost !== undefined) updates.isLost = isLost;
-    const [updated] = await db
-      .update(pipelineStatusesTable)
-      .set(updates)
-      .where(eq(pipelineStatusesTable.id, req.params.id))
-      .returning();
+    const updated = await db.transaction(async tx => {
+      const [before] = await tx.select().from(pipelineStatusesTable).where(eq(pipelineStatusesTable.id, req.params.id)).for("update");
+      if (!before) return null;
+      const [after] = await tx.update(pipelineStatusesTable).set(updates).where(eq(pipelineStatusesTable.id, before.id)).returning();
+      if (!before.isWon && after.isWon) await convert(tx, undefined, undefined, after.id);
+      if (before.isWon && !after.isWon) await tx.execute(sql`update projects set sealed=true from leads l where l.id=projects.lead_id and l.pipeline_status_id=${after.id}`);
+      return after;
+    });
     res.json(updated);
   } catch (err) {
     req.log.error({ err }, "Update status error");
@@ -199,7 +203,7 @@ router.delete("/statuses/:id", requireAuth, requirePermission("pipeline", "delet
       .where(eq(leadsTable.pipelineStatusId, req.params.id));
     const count = countResult[0]?.count ?? 0;
     if (count > 0) {
-      return res.status(400).json({
+      return void res.status(400).json({
         error: `Cannot delete — ${count} lead(s) have this status`,
       });
     }
@@ -219,7 +223,7 @@ router.post("/seed-defaults", requireAuth, requireAdmin, async (req: AuthRequest
   try {
     const before = await db.select().from(pipelineStagesTable).limit(1);
     if (before.length > 0) {
-      return res.json({ message: "Pipeline stages already exist — nothing seeded.", seeded: false });
+      return void res.json({ message: "Pipeline stages already exist — nothing seeded.", seeded: false });
     }
     await seedPipelineStages();
     const after = await db.select().from(pipelineStagesTable);

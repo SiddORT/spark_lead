@@ -15,6 +15,14 @@ import type { UpdateLeadInputStage } from "./updateLeadInputStage";
 import type { UpdateLeadInputStrategicTier } from "./updateLeadInputStrategicTier";
 
 export interface UpdateLeadInput {
+  /** @nullable */
+  pipelineStageId?: string | null;
+  /** @nullable */
+  pipelineStatusId?: string | null;
+  /** @nullable */
+  finalValue?: string | null;
+  /** @nullable */
+  closureNote?: string | null;
   leadName?: string | null;
   description?: string | null;
   stage?: UpdateLeadInputStage;

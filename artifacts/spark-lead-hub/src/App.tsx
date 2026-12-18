@@ -12,6 +12,7 @@ import { NewLead } from "@/pages/leads-new";
 import { Analytics } from "@/pages/analytics";
 import { Team } from "@/pages/team";
 import { Companies, Services } from "@/pages/master-data";
+import { Projects } from "./pages/projects";
 import { PipelineMaster } from "@/pages/pipeline-master";
 import { Permissions, AuditLog } from "@/pages/admin";
 import NotFound from "@/pages/not-found";
@@ -113,7 +114,7 @@ function PermissionRoute({
     adminOnly
       ? user?.role === "admin"
       : resource && action
-      ? hasPermission(resource, action)
+      ? hasPermission(resource, action) || (resource === "pipeline" && hasPermission("project_pipeline", "read"))
       : true;
 
   // Live transition: when permission is revoked WHILE the user is actively
@@ -207,6 +208,7 @@ function Router() {
           </PermissionRoute>
         </ProtectedLayout>
       </Route>
+      <Route path="/projects"><ProtectedLayout><PermissionRoute resource="projects" action="read"><Projects /></PermissionRoute></ProtectedLayout></Route>
       <Route path="/master/pipeline">
         <ProtectedLayout>
           <PermissionRoute resource="pipeline" action="read">

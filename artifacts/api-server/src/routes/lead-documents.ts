@@ -46,7 +46,7 @@ router.post("/", requireAuth, async (req: AuthRequest, res) => {
     const { fileName, fileUrl, fileSize, mimeType, stage, status, noteId } = req.body;
 
     if (!fileName || !fileUrl) {
-      return res.status(400).json({ message: "fileName and fileUrl are required" });
+      return void res.status(400).json({ message: "fileName and fileUrl are required" });
     }
 
     const docId = uuidv4();
@@ -112,7 +112,7 @@ router.delete("/:docId", requireAuth, async (req: AuthRequest, res) => {
     // Non-UUID ids would throw a Postgres cast error — treat as not found
     const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     if (!UUID_RE.test(docId)) {
-      return res.status(404).json({ message: "Document not found" });
+      return void res.status(404).json({ message: "Document not found" });
     }
 
     // Fetch first so we can log the file name and scope by lead
@@ -123,7 +123,7 @@ router.delete("/:docId", requireAuth, async (req: AuthRequest, res) => {
       .limit(1);
 
     if (!doc) {
-      return res.status(404).json({ message: "Document not found" });
+      return void res.status(404).json({ message: "Document not found" });
     }
 
     // Atomic: delete + timeline activity succeed or fail together

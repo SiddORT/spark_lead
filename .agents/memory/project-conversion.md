@@ -1,0 +1,9 @@
+---
+name: Project conversion policy
+description: Which won marker wins, who has access, and what may fill a historical snapshot.
+---
+Use the current pipeline status before the old outcome; fall back to closed only with no status. Fill missing final value and closure note once, within the original winning period only. Default access is admins and assigned managers (inherited owner or handler); pipeline configuration starts admin-only.
+
+**Why:** The user confirmed these rules. An old closed outcome can coexist with a non-won status, and closure fields are normally entered after the status has already saved.
+
+**How to apply:** Keep historical backfills and all closure entry points consistent. Do not infer closure actor or time from a last editor or last modified date. Keep lead and project lifecycles independent.

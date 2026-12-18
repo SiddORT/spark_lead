@@ -147,8 +147,8 @@ export const Sheet = ({ open, onOpenChange, children, className }: { open: boole
   );
 };
 
-export const Switch = ({ checked, onCheckedChange, disabled }: { checked: boolean, onCheckedChange: (v: boolean) => void, disabled?: boolean }) => (
-  <button type="button" disabled={disabled} role="switch" aria-checked={checked} onClick={() => onCheckedChange(!checked)} className={cn("peer inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50", checked ? "bg-primary neon-glow-sm" : "bg-muted")}>
+export const Switch = ({ checked, onCheckedChange, disabled, title, style }: { checked: boolean, onCheckedChange?: (v: boolean) => void, disabled?: boolean, title?: string, style?: React.CSSProperties }) => (
+  <button type="button" disabled={disabled} role="switch" title={title} style={style} aria-checked={checked} onClick={() => onCheckedChange?.(!checked)} className={cn("peer inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50", checked ? "bg-primary neon-glow-sm" : "bg-muted")}>
     <span className={cn("pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform", checked ? "translate-x-5" : "translate-x-0")} />
   </button>
 );

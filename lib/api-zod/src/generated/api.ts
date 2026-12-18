@@ -7,6 +7,188 @@
  */
 import * as zod from "zod";
 
+export const GetProjectPipelineResponseItem = zod.object({
+  id: zod.string().uuid(),
+  name: zod.string(),
+  description: zod.string(),
+  color: zod.string(),
+  position: zod.number(),
+  stageId: zod.string().nullable(),
+  initial: zod.boolean(),
+});
+export const GetProjectPipelineResponse = zod.array(
+  GetProjectPipelineResponseItem,
+);
+
+export const ConfigureProjectBody = zod.object({
+  kind: zod.string(),
+  id: zod.string().uuid().optional(),
+  stageId: zod.string().uuid().optional(),
+  name: zod.string().optional(),
+  description: zod.string().optional(),
+  color: zod.string().optional(),
+  position: zod.number().optional(),
+  initial: zod.boolean().optional(),
+  remove: zod.boolean().optional(),
+});
+
+export const ConfigureProjectResponseItem = zod.object({
+  id: zod.string().uuid(),
+  name: zod.string(),
+  description: zod.string(),
+  color: zod.string(),
+  position: zod.number(),
+  stageId: zod.string().nullable(),
+  initial: zod.boolean(),
+});
+export const ConfigureProjectResponse = zod.array(ConfigureProjectResponseItem);
+
+export const GetProjectsQueryParams = zod.object({
+  q: zod.coerce.string().optional(),
+  company: zod.coerce.string().optional(),
+  service: zod.coerce.string().optional(),
+  owner: zod.coerce.string().optional(),
+  handler: zod.coerce.string().optional(),
+  stage: zod.coerce.string().optional(),
+  status: zod.coerce.string().optional(),
+  sort: zod.coerce.string().optional(),
+  direction: zod.coerce.string().optional(),
+  page: zod.coerce.number().optional(),
+  size: zod.coerce.number().optional(),
+});
+
+export const GetProjectsResponse = zod.object({
+  rows: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      leadId: zod.string().uuid(),
+      stageId: zod.string().nullable(),
+      statusId: zod.string().nullable(),
+      revision: zod.number(),
+      createdAt: zod.string(),
+      updatedAt: zod.string(),
+      snapshot: zod.object({
+        name: zod.string(),
+        companies: zod.array(zod.string()),
+        service: zod.string().nullable(),
+        owner: zod.string().nullable(),
+        handler: zod.string().nullable(),
+        phone: zod.string().nullable(),
+        email: zod.string().nullable(),
+        description: zod.string().nullable(),
+        finalValue: zod.string().nullable(),
+        closureNote: zod.string().nullable(),
+        closedBy: zod.string().nullable(),
+        closedAt: zod.string().nullable(),
+        initialStage: zod.string().nullable(),
+        initialStatus: zod.string().nullable(),
+      }),
+      canViewLead: zod.boolean(),
+    }),
+  ),
+  total: zod.number(),
+  companies: zod.array(zod.string()),
+  services: zod.array(zod.string()),
+  owners: zod.array(zod.string()),
+  handlers: zod.array(zod.string()),
+});
+
+export const GetProjectParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const GetProjectResponse = zod.object({
+  id: zod.string().uuid(),
+  leadId: zod.string().uuid(),
+  stageId: zod.string().nullable(),
+  statusId: zod.string().nullable(),
+  revision: zod.number(),
+  createdAt: zod.string(),
+  updatedAt: zod.string(),
+  snapshot: zod.object({
+    name: zod.string(),
+    companies: zod.array(zod.string()),
+    service: zod.string().nullable(),
+    owner: zod.string().nullable(),
+    handler: zod.string().nullable(),
+    phone: zod.string().nullable(),
+    email: zod.string().nullable(),
+    description: zod.string().nullable(),
+    finalValue: zod.string().nullable(),
+    closureNote: zod.string().nullable(),
+    closedBy: zod.string().nullable(),
+    closedAt: zod.string().nullable(),
+    initialStage: zod.string().nullable(),
+    initialStatus: zod.string().nullable(),
+  }),
+  canViewLead: zod.boolean(),
+});
+
+export const GetProjectHistoryParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const GetProjectHistoryQueryParams = zod.object({
+  page: zod.coerce.number().optional(),
+  q: zod.coerce.string().optional(),
+});
+
+export const GetProjectHistoryResponse = zod.object({
+  rows: zod.array(
+    zod.object({
+      id: zod.string().uuid(),
+      actor: zod.string(),
+      avatar: zod.string().nullable(),
+      createdAt: zod.string(),
+      oldStage: zod.string().nullable(),
+      oldStatus: zod.string().nullable(),
+      stage: zod.string().nullable(),
+      status: zod.string().nullable(),
+      note: zod.string(),
+    }),
+  ),
+  more: zod.boolean(),
+});
+
+export const SubmitProgressParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const SubmitProgressBody = zod.object({
+  stageId: zod.string().nullable(),
+  statusId: zod.string().nullable(),
+  revision: zod.number(),
+  note: zod.string(),
+  requestId: zod.string().uuid(),
+});
+
+export const SubmitProgressResponse = zod.object({
+  id: zod.string().uuid(),
+  leadId: zod.string().uuid(),
+  stageId: zod.string().nullable(),
+  statusId: zod.string().nullable(),
+  revision: zod.number(),
+  createdAt: zod.string(),
+  updatedAt: zod.string(),
+  snapshot: zod.object({
+    name: zod.string(),
+    companies: zod.array(zod.string()),
+    service: zod.string().nullable(),
+    owner: zod.string().nullable(),
+    handler: zod.string().nullable(),
+    phone: zod.string().nullable(),
+    email: zod.string().nullable(),
+    description: zod.string().nullable(),
+    finalValue: zod.string().nullable(),
+    closureNote: zod.string().nullable(),
+    closedBy: zod.string().nullable(),
+    closedAt: zod.string().nullable(),
+    initialStage: zod.string().nullable(),
+    initialStatus: zod.string().nullable(),
+  }),
+  canViewLead: zod.boolean(),
+});
+
 /**
  * @summary Health check
  */
@@ -125,6 +307,16 @@ export const RejectAccessRequestResponse = zod.object({
  * @summary Get leads
  */
 export const GetLeadsResponseItem = zod.object({
+  pipelineStageId: zod.string().nullish(),
+  pipelineStatusId: zod.string().nullish(),
+  finalValue: zod.string().nullish(),
+  closureNote: zod.string().nullish(),
+  stageName: zod.string().nullish(),
+  stageColor: zod.string().nullish(),
+  statusName: zod.string().nullish(),
+  statusColor: zod.string().nullish(),
+  statusIsWon: zod.boolean().optional(),
+  statusIsLost: zod.boolean().optional(),
   id: zod.string(),
   leadName: zod.string(),
   description: zod.string().nullish(),
@@ -187,6 +379,10 @@ export const GetLeadsResponse = zod.array(GetLeadsResponseItem);
  * @summary Create lead
  */
 export const CreateLeadBody = zod.object({
+  pipelineStageId: zod.string().nullish(),
+  pipelineStatusId: zod.string().nullish(),
+  finalValue: zod.string().nullish(),
+  closureNote: zod.string().nullish(),
   leadName: zod.string(),
   description: zod.string().nullish(),
   leadType: zod.enum(["hot", "warm", "cold", "ghosted"]).nullish(),
@@ -211,6 +407,16 @@ export const GetLeadParams = zod.object({
 });
 
 export const GetLeadResponse = zod.object({
+  pipelineStageId: zod.string().nullish(),
+  pipelineStatusId: zod.string().nullish(),
+  finalValue: zod.string().nullish(),
+  closureNote: zod.string().nullish(),
+  stageName: zod.string().nullish(),
+  stageColor: zod.string().nullish(),
+  statusName: zod.string().nullish(),
+  statusColor: zod.string().nullish(),
+  statusIsWon: zod.boolean().optional(),
+  statusIsLost: zod.boolean().optional(),
   id: zod.string(),
   leadName: zod.string(),
   description: zod.string().nullish(),
@@ -276,6 +482,10 @@ export const UpdateLeadParams = zod.object({
 });
 
 export const UpdateLeadBody = zod.object({
+  pipelineStageId: zod.string().nullish(),
+  pipelineStatusId: zod.string().nullish(),
+  finalValue: zod.string().nullish(),
+  closureNote: zod.string().nullish(),
   leadName: zod.string().nullish(),
   description: zod.string().nullish(),
   stage: zod
@@ -310,6 +520,16 @@ export const UpdateLeadBody = zod.object({
 });
 
 export const UpdateLeadResponse = zod.object({
+  pipelineStageId: zod.string().nullish(),
+  pipelineStatusId: zod.string().nullish(),
+  finalValue: zod.string().nullish(),
+  closureNote: zod.string().nullish(),
+  stageName: zod.string().nullish(),
+  stageColor: zod.string().nullish(),
+  statusName: zod.string().nullish(),
+  statusColor: zod.string().nullish(),
+  statusIsWon: zod.boolean().optional(),
+  statusIsLost: zod.boolean().optional(),
   id: zod.string(),
   leadName: zod.string(),
   description: zod.string().nullish(),

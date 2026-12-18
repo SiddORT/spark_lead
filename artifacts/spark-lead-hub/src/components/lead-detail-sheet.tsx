@@ -1,3 +1,4 @@
+import * as apiKeys from "@workspace/api-client-react";
 import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -115,7 +116,7 @@ function CompanyChipSelect({
   onToggle: (id: string) => void;
 }) {
   const { data: companies = [] } = useGetServiceCompanies(serviceId, {
-    query: { enabled: !!serviceId },
+    query: { queryKey: apiKeys.getGetServiceCompaniesQueryKey(serviceId), enabled: !!serviceId },
   });
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -215,7 +216,7 @@ function NotesSection({ leadId }: { leadId: string }) {
     mutation: {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: [`/api/leads/${leadId}/notes`] });
-        queryClient.invalidateQueries({ queryKey: getGetLeadActivitiesQueryKey(leadId) });
+        queryClient.invalidateQueries({ queryKey: getGetLeadActivitiesQueryKey(leadId || "") });
         queryClient.invalidateQueries({ queryKey: getGetLeadsQueryKey() });
         queryClient.invalidateQueries({ queryKey: getGetLeadQueryKey(leadId) });
         setNewNote("");
@@ -227,7 +228,7 @@ function NotesSection({ leadId }: { leadId: string }) {
     mutation: {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: [`/api/leads/${leadId}/notes`] });
-        queryClient.invalidateQueries({ queryKey: getGetLeadActivitiesQueryKey(leadId) });
+        queryClient.invalidateQueries({ queryKey: getGetLeadActivitiesQueryKey(leadId || "") });
         queryClient.invalidateQueries({ queryKey: getGetLeadsQueryKey() });
         queryClient.invalidateQueries({ queryKey: getGetLeadQueryKey(leadId) });
       },
@@ -1142,7 +1143,7 @@ function FollowButton({ leadId, lead }: { leadId: string; lead: any }) {
     mutation: {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getGetLeadFollowersQueryKey(leadId) });
-        queryClient.invalidateQueries({ queryKey: getGetLeadActivitiesQueryKey(leadId) });
+        queryClient.invalidateQueries({ queryKey: getGetLeadActivitiesQueryKey(leadId || "") });
         toast.success("You're now following this lead");
       },
       onError: (err: any) => {
@@ -1154,7 +1155,7 @@ function FollowButton({ leadId, lead }: { leadId: string; lead: any }) {
     mutation: {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getGetLeadFollowersQueryKey(leadId) });
-        queryClient.invalidateQueries({ queryKey: getGetLeadActivitiesQueryKey(leadId) });
+        queryClient.invalidateQueries({ queryKey: getGetLeadActivitiesQueryKey(leadId || "") });
         toast.success("Unfollowed");
       },
       onError: (err: any) => {
@@ -1278,7 +1279,7 @@ function TimelineTab({ leadId }: { leadId: string }) {
                 </>
               ) : a.action === "document_uploaded" || a.action === "document_deleted" ? (
                 (() => {
-                  const payload = parseDocPayload(a.newValue) || { fileName: a.newValue };
+                  const payload: DocActivityPayload = parseDocPayload(a.newValue) || { fileName: a.newValue ?? undefined };
                   const verb = a.action === "document_uploaded" ? "uploaded" as const : "deleted" as const;
                   const isDocDeleted = !payload.docId || deletedDocIds.has(payload.docId);
                   return (
@@ -1329,8 +1330,8 @@ export function LeadDetailSheet({
   onOpenChange: (open: boolean) => void;
 }) {
   const { token }                      = useAuth();
-  const { data: lead }                 = useGetLead(leadId || "", { query: { enabled: !!leadId } });
-  const { data: notesData }            = useGetLeadNotes(leadId || "", { query: { enabled: !!leadId } });
+  const { data: lead }                 = useGetLead(leadId || "", { query: { queryKey: apiKeys.getGetLeadQueryKey(leadId || ""), enabled: !!leadId } });
+  const { data: notesData }            = useGetLeadNotes(leadId || "", { query: { queryKey: apiKeys.getGetLeadNotesQueryKey(leadId || ""), enabled: !!leadId } });
   const notesCount                     = (notesData as any[])?.length ?? 0;
   const { users }                      = useUserMap();
   const { data: teamMembers = [] }     = useGetTeamMembers();
@@ -1402,7 +1403,7 @@ export function LeadDetailSheet({
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getGetLeadsQueryKey() });
         queryClient.invalidateQueries({ queryKey: [`/api/leads/${leadId}`] });
-        queryClient.invalidateQueries({ queryKey: getGetLeadActivitiesQueryKey(leadId) });
+        queryClient.invalidateQueries({ queryKey: getGetLeadActivitiesQueryKey(leadId || "") });
         toast.success("Lead updated");
       },
     },
@@ -1415,8 +1416,8 @@ export function LeadDetailSheet({
         toast.success("Lead deleted");
         onOpenChange(false);
       },
-      onError: () => {
-        toast.error("Failed to delete lead");
+      onError: (error: any) => {
+        toast.error(error?.data?.message || "Failed to delete lead");
         setConfirmingDelete(false);
       },
     },

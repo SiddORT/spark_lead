@@ -24,6 +24,14 @@ type PermRow = {
 };
 
 const DEFAULT_PERMISSIONS: PermRow[] = [
+  { roleName: "manager", resource: "projects", action: "read", allowed: true },
+  { roleName: "manager", resource: "projects", action: "update", allowed: true },
+  { roleName: "manager", resource: "project_pipeline", action: "read", allowed: false },
+  { roleName: "manager", resource: "project_pipeline", action: "update", allowed: false },
+  { roleName: "member", resource: "projects", action: "read", allowed: false },
+  { roleName: "member", resource: "projects", action: "update", allowed: false },
+  { roleName: "member", resource: "project_pipeline", action: "read", allowed: false },
+  { roleName: "member", resource: "project_pipeline", action: "update", allowed: false },
   // ── LEADS ──────────────────────────────────────────────────────────────────
   { roleName: "lead_owner",   resource: "leads", action: "create", allowed: true  },
   { roleName: "deal_handler", resource: "leads", action: "create", allowed: false },
@@ -258,8 +266,8 @@ export async function seedPipelineStages(): Promise<void> {
 
     logger.info("🏗️  Seeding default pipeline stages and statuses...");
 
-    await db.insert(pipelineStagesTable).values(SEED_STAGES);
-    await db.insert(pipelineStatusesTable).values(SEED_STATUSES);
+    await db.insert(pipelineStagesTable).values(SEED_STAGES.map(row => ({...row, name: row.displayName.toLowerCase().replace(/[^a-z0-9]+/g, "_")})));
+    await db.insert(pipelineStatusesTable).values(SEED_STATUSES.map(row => ({...row, name: row.displayName.toLowerCase().replace(/[^a-z0-9]+/g, "_")})));
 
     logger.info(`✅ Seeded ${SEED_STAGES.length} pipeline stages and ${SEED_STATUSES.length} statuses.`);
   } catch (err) {

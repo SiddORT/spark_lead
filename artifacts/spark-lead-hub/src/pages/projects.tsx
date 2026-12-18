@@ -1,0 +1,270 @@
+import { useState, useEffect } from "react";
+import { FolderKanban, Search, ArrowUpDown } from "lucide-react";
+import {
+  useGetProjects,
+  useGetProjectPipeline,
+  getGetProjectsQueryKey,
+  type GetProjectsParams,
+} from "@workspace/api-client-react";
+import { CustomSelect } from "@/components/custom-select";
+import { TablePagination } from "@/components/table-pagination";
+import { LeadDetailSheet } from "@/components/lead-detail-sheet";
+import { ProjectPanel, Labels, date, money } from "@/components/projects/panel";
+export function Projects() {
+  const [id, select] = useState(""),
+    [lead, setLead] = useState("");
+  const [filters, set] = useState<GetProjectsParams>({}),
+    [page, go] = useState(1),
+    [search, type] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => {
+      set((f) => ({ ...f, q: search }));
+      go(1);
+    }, 280);
+    return () => clearTimeout(t);
+  }, [search]);
+  const size = filters.size ?? 10;
+  const params = { ...filters, page, size };
+  const query = useGetProjects(params, {
+      query: { queryKey: getGetProjectsQueryKey(params), staleTime: 0 },
+    }),
+    config = useGetProjectPipeline(),
+    steps = config.data ?? [],
+    data = query.data;
+  useEffect(() => {
+    if (data && page > 1 && data.total <= (page - 1) * size)
+      go(Math.max(1, Math.ceil(data.total / size)));
+  }, [page, size, data]);
+  const update = (f: GetProjectsParams) => {
+    set({ ...filters, ...f });
+    go(1);
+  };
+  const sort = (key: string, title: string) => (
+    <button
+      className="inline-flex items-center gap-1"
+      onClick={() =>
+        update({
+          sort: key,
+          direction:
+            filters.sort === key && filters.direction === "asc"
+              ? "desc"
+              : "asc",
+        })
+      }
+    >
+      {title}
+      {filters.sort === key ? (
+        filters.direction === "asc" ? (
+          "↑"
+        ) : (
+          "↓"
+        )
+      ) : (
+        <ArrowUpDown size={12} />
+      )}
+    </button>
+  );
+  const options = (
+    key: "company" | "service" | "owner" | "handler" | "stage" | "status",
+    label: string,
+    values?: string[],
+  ) => (
+    <CustomSelect
+      searchable
+      value={filters[key] || ""}
+      placeholder={label}
+      options={[
+        { value: "", label },
+        ...(key === "stage" || key === "status"
+          ? [
+              { value: "none", label: "Unassigned" },
+              ...steps
+                .filter((t) =>
+                  key === "stage"
+                    ? !t.stageId
+                    : t.stageId &&
+                      (!filters.stage || t.stageId === filters.stage),
+                )
+                .map((t) => ({ value: t.id, label: t.name, color: t.color })),
+            ]
+          : (values ?? []).map((v) => ({ value: v, label: v }))),
+      ]}
+      onChange={(v) =>
+        update({ [key]: v, ...(key === "stage" ? { status: "" } : {}) })
+      }
+    />
+  );
+  return (
+    <div className="page pj">
+      <div className="page-header">
+        <div>
+          <h1 className="page-title flex items-center gap-3">
+            <FolderKanban color="var(--teal)" />
+            Projects
+          </h1>
+          <p className="page-subtitle">
+            Manage and track the progress of successfully acquired projects.
+          </p>
+        </div>
+      </div>
+      <div className="pj-box pj-filter">
+        <label className="pj-row">
+          <Search size={17} />
+          <input
+            aria-label="Search projects"
+            placeholder="Search projects, companies, services or people"
+            value={search}
+            onChange={(e) => type(e.target.value)}
+          />
+        </label>
+        {options("company", "All Companies", data?.companies)}
+        {options("service", "All Services", data?.services)}
+        {options("stage", "All Stages")}
+        {options("status", "All Statuses")}
+        {options("owner", "All Owners", data?.owners)}
+        {options("handler", "All Handlers", data?.handlers)}
+        <button
+          className="btn btn-ghost"
+          onClick={() => {
+            type("");
+            set({});
+            go(1);
+          }}
+        >
+          Clear filters
+        </button>
+      </div>
+      <section className="pj-box pj-table">
+        <div className="pj-row justify-between">
+          <strong>
+            {data
+              ? `${data.total} project${data.total === 1 ? "" : "s"}`
+              : "Projects"}
+          </strong>
+          <select
+            aria-label="Sort projects"
+            value={
+              (filters.sort || "updated") + ":" + (filters.direction || "desc")
+            }
+            onChange={(e) => {
+              const [sort, direction] = e.target.value.split(":");
+              update({ sort, direction });
+            }}
+          >
+            {["Updated", "Created", "Name"].flatMap((k) =>
+              ["asc", "desc"].map((d) => (
+                <option key={k + d} value={k.toLowerCase() + ":" + d}>
+                  {k} {d === "asc" ? "↑" : "↓"}
+                </option>
+              )),
+            )}
+          </select>
+        </div>
+        {query.isError || config.isError ? (
+          <button
+            className="btn btn-secondary"
+            onClick={() => {
+              query.refetch();
+              config.refetch();
+            }}
+          >
+            Could not load projects. Retry
+          </button>
+        ) : !data || config.isLoading ? (
+          <div className="empty-state">Loading projects…</div>
+        ) : !data.rows.length ? (
+          <div className="empty-state">
+            <FolderKanban />
+            <strong>No projects found</strong>
+            <p>Check your filters or close a lead as Won.</p>
+          </div>
+        ) : (
+          <>
+            <div className="pj-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>{sort("name", "Project")} / Company</th>
+                    <th>Service / Value</th>
+                    <th>Owner / Handler</th>
+                    <th>Stage / Status</th>
+                    <th>{sort("created", "Converted")}</th>
+                    <th>{sort("updated", "Updated")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.rows.map((p) => {
+                    const s = p.snapshot;
+                    return (
+                      <tr key={p.id} onClick={() => select(p.id)}>
+                        <td>
+                          <button
+                            className="text-left font-semibold"
+                            onClick={() => select(p.id)}
+                          >
+                            {s.name}
+                          </button>
+                          <small>{s.companies.join(", ") || "—"}</small>
+                        </td>
+                        <td data-title="Service / Value">
+                          {s.service || "—"}
+                          <small>{money(s.finalValue)}</small>
+                        </td>
+                        <td data-title="Owner / Handler">
+                          {s.owner || "—"}
+                          <small>{s.handler || "—"}</small>
+                        </td>
+                        <td data-title="Stage / Status">
+                          <Labels p={p} steps={steps} />
+                        </td>
+                        <td data-title="Converted">
+                          {date(p.createdAt, true)}
+                        </td>
+                        <td data-title="Updated">{date(p.updatedAt, true)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <div className="pj-row flex-wrap justify-between">
+              <select
+                aria-label="Projects per page"
+                value={size}
+                onChange={(e) => update({ size: +e.target.value })}
+              >
+                {[10, 25, 50].map((n) => (
+                  <option key={n} value={n}>
+                    {n} per page
+                  </option>
+                ))}
+              </select>
+              <TablePagination
+                page={page}
+                total={data.total}
+                totalPages={Math.ceil(data.total / size)}
+                pageSize={size}
+                onChange={go}
+              />
+            </div>
+          </>
+        )}
+      </section>
+      {id && !lead && (
+        <ProjectPanel
+          id={id}
+          steps={steps}
+          close={() => select("")}
+          viewLead={setLead}
+        />
+      )}
+      {lead && (
+        <LeadDetailSheet
+          leadId={lead}
+          open
+          onOpenChange={(o) => !o && setLead("")}
+        />
+      )}
+    </div>
+  );
+}

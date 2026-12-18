@@ -5,6 +5,113 @@
  * Spark Lead Hub API
  * OpenAPI spec version: 0.1.0
  */
+export interface ProjectStep {
+  id: string;
+  name: string;
+  description: string;
+  color: string;
+  position: number;
+  /** @nullable */
+  stageId: string | null;
+  initial: boolean;
+}
+
+export interface ProjectConfigInput {
+  kind: string;
+  id?: string;
+  stageId?: string;
+  name?: string;
+  description?: string;
+  color?: string;
+  position?: number;
+  initial?: boolean;
+  remove?: boolean;
+}
+
+export interface ProjectSnapshot {
+  name: string;
+  companies: string[];
+  /** @nullable */
+  service: string | null;
+  /** @nullable */
+  owner: string | null;
+  /** @nullable */
+  handler: string | null;
+  /** @nullable */
+  phone: string | null;
+  /** @nullable */
+  email: string | null;
+  /** @nullable */
+  description: string | null;
+  /** @nullable */
+  finalValue: string | null;
+  /** @nullable */
+  closureNote: string | null;
+  /** @nullable */
+  closedBy: string | null;
+  /** @nullable */
+  closedAt: string | null;
+  /** @nullable */
+  initialStage: string | null;
+  /** @nullable */
+  initialStatus: string | null;
+}
+
+export interface Project {
+  id: string;
+  leadId: string;
+  /** @nullable */
+  stageId: string | null;
+  /** @nullable */
+  statusId: string | null;
+  revision: number;
+  createdAt: string;
+  updatedAt: string;
+  snapshot: ProjectSnapshot;
+  canViewLead: boolean;
+}
+
+export interface ProjectPage {
+  rows: Project[];
+  total: number;
+  companies: string[];
+  services: string[];
+  owners: string[];
+  handlers: string[];
+}
+
+export interface ProjectProgress {
+  /** @nullable */
+  stageId: string | null;
+  /** @nullable */
+  statusId: string | null;
+  revision: number;
+  note: string;
+  requestId: string;
+}
+
+export interface ProjectEvent {
+  id: string;
+  actor: string;
+  /** @nullable */
+  avatar: string | null;
+  createdAt: string;
+  /** @nullable */
+  oldStage: string | null;
+  /** @nullable */
+  oldStatus: string | null;
+  /** @nullable */
+  stage: string | null;
+  /** @nullable */
+  status: string | null;
+  note: string;
+}
+
+export interface ProjectHistory {
+  rows: ProjectEvent[];
+  more: boolean;
+}
+
 export interface HealthStatus {
   status: string;
 }
@@ -163,6 +270,24 @@ export interface Company {
 }
 
 export interface Lead {
+  /** @nullable */
+  pipelineStageId?: string | null;
+  /** @nullable */
+  pipelineStatusId?: string | null;
+  /** @nullable */
+  finalValue?: string | null;
+  /** @nullable */
+  closureNote?: string | null;
+  /** @nullable */
+  stageName?: string | null;
+  /** @nullable */
+  stageColor?: string | null;
+  /** @nullable */
+  statusName?: string | null;
+  /** @nullable */
+  statusColor?: string | null;
+  statusIsWon?: boolean;
+  statusIsLost?: boolean;
   id: string;
   leadName: string;
   description?: string | null;
@@ -209,6 +334,14 @@ export const CreateLeadInputLeadType = {
 } as const;
 
 export interface CreateLeadInput {
+  /** @nullable */
+  pipelineStageId?: string | null;
+  /** @nullable */
+  pipelineStatusId?: string | null;
+  /** @nullable */
+  finalValue?: string | null;
+  /** @nullable */
+  closureNote?: string | null;
   leadName: string;
   description?: string | null;
   leadType?: CreateLeadInputLeadType;
@@ -309,6 +442,14 @@ export const UpdateLeadInputFrictionPoint = {
 } as const;
 
 export interface UpdateLeadInput {
+  /** @nullable */
+  pipelineStageId?: string | null;
+  /** @nullable */
+  pipelineStatusId?: string | null;
+  /** @nullable */
+  finalValue?: string | null;
+  /** @nullable */
+  closureNote?: string | null;
   leadName?: string | null;
   description?: string | null;
   stage?: UpdateLeadInputStage;
@@ -547,6 +688,25 @@ export interface UploadUrlResponse {
   objectPath: string;
   metadata?: UploadUrlRequest;
 }
+
+export type GetProjectsParams = {
+  q?: string;
+  company?: string;
+  service?: string;
+  owner?: string;
+  handler?: string;
+  stage?: string;
+  status?: string;
+  sort?: string;
+  direction?: string;
+  page?: number;
+  size?: number;
+};
+
+export type GetProjectHistoryParams = {
+  page?: number;
+  q?: string;
+};
 
 export type GetAccessRequestsParams = {
   status?: GetAccessRequestsStatus;

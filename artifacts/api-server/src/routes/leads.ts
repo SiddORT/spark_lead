@@ -1,3 +1,4 @@
+import {validateLeadStep,syncLead,ProjectError} from "../lib/conversion";
 import { Router } from "express";
 import { v4 as uuidv4 } from "uuid";
 import { db } from "@workspace/db";
@@ -402,29 +403,33 @@ router.post("/", requireAuth, requirePermission("leads", "create"), async (req: 
     const companyIds: string[] = [...new Set<string>((rawCompanyIds || []).filter(Boolean))];
     const leadId = uuidv4();
 
-    await db.insert(leadsTable).values({
-      id: leadId,
-      leadName: data.leadName,
-      description: data.description || null,
-      createdBy: req.user!.userId,
-      stage: "discovery",
-      pipelineStageId: data.pipelineStageId || null,
-      pipelineStatusId: data.pipelineStatusId || null,
-      leadType: data.leadType || null,
-      contactEmail: data.contactEmail || null,
-      phone: data.phone || null,
-      serviceId: data.serviceId || null,
-      company: data.company || null,
-      leadOwner: data.leadOwner || null,
-      dealHandler: data.dealHandler || null,
-      dealValue: data.dealValue || null,
-      followUpDate: data.followUpDate || null,
-      nextAction: data.nextAction || null,
-      sourceContext: data.sourceContext || null,
+    await db.transaction(async (tx) => {
+      await validateLeadStep(tx,data.pipelineStageId||null,data.pipelineStatusId||null);
+      await tx.insert(leadsTable).values({
+        id: leadId,
+        leadName: data.leadName,
+        description: data.description || null,
+        createdBy: req.user!.userId,
+        stage: "discovery",
+        pipelineStageId: data.pipelineStageId || null,
+        pipelineStatusId: data.pipelineStatusId || null,
+        leadType: data.leadType || null,
+        contactEmail: data.contactEmail || null,
+        phone: data.phone || null,
+        serviceId: data.serviceId || null,
+        company: data.company || null,
+        leadOwner: data.leadOwner || null,
+        dealHandler: data.dealHandler || null,
+        dealValue: data.dealValue || null,
+        finalValue: data.finalValue == null ? null : String(data.finalValue),
+        closureNote: data.closureNote || null,
+        followUpDate: data.followUpDate || null,
+        nextAction: data.nextAction || null,
+        sourceContext: data.sourceContext || null,
     });
 
     if (companyIds && companyIds.length > 0) {
-      await db.insert(leadCompaniesTable).values(
+      await tx.insert(leadCompaniesTable).values(
         companyIds.map((cId: string) => ({
           id: uuidv4(),
           leadId,
@@ -433,16 +438,19 @@ router.post("/", requireAuth, requirePermission("leads", "create"), async (req: 
       );
     }
 
-    await db.insert(leadActivitiesTable).values({
+    await tx.insert(leadActivitiesTable).values({
       id: uuidv4(),
       leadId,
       userId: req.user!.userId,
       action: "created",
     });
 
+    await syncLead(tx,leadId,req.user!.userId);
+    });
     const lead = await getLeadWithRelations(leadId);
     res.status(201).json(formatLead(lead));
   } catch (err) {
+    if(err instanceof ProjectError){res.status(err.status).json({message:err.message});return;}
     req.log.error({ err }, "Create lead error");
     res.status(500).json({ message: "Internal server error" });
   }
@@ -464,145 +472,152 @@ router.get("/:id", requireAuth, requirePermission("leads", "read"), async (req: 
 
 router.patch("/:id", requireAuth, requirePermission("leads", "update"), async (req: AuthRequest, res) => {
   try {
-    const existing = await db
-      .select()
-      .from(leadsTable)
-      .where(eq(leadsTable.id, req.params.id))
-      .limit(1);
+    const activities = await db.transaction(async (tx) => {
 
-    if (!existing[0]) {
-      res.status(404).json({ message: "Lead not found" });
-      return;
-    }
+      const existing = await tx
+        .select()
+        .from(leadsTable)
+        .where(eq(leadsTable.id, req.params.id))
+        .limit(1).for("update");
 
-    const old = existing[0];
-    const { companyIds, ...updateData } = req.body;
+      if (!existing[0]) {
+        throw new ProjectError("Lead not found",404);
+      }
 
-    // Track changes for activity log
-    const activities: any[] = [];
-    const trackableFields = [
-      "pipelineStageId", "pipelineStatusId",
-      "stage", "leadType", "contactEmail", "phone", "serviceId", "company",
-      "leadOwner", "dealHandler", "dealValue", "value", "followUpDate",
-      "nextAction", "emotionalState", "decisionRole", "strategicTier",
-      "customHook", "objection", "outcome", "killReason", "leadKillReason", "internalRating", "frictionPoint",
-      "finalValue", "closureNote"
-    ];
+      const old = existing[0];
+      const { companyIds, ...updateData } = req.body;
 
-    for (const field of trackableFields) {
-      if (updateData[field] !== undefined) {
-        const oldVal = (old as any)[field];
-        const newVal = updateData[field];
-        if (String(oldVal) !== String(newVal)) {
-          activities.push({ field_name: field, old_value: String(oldVal || ""), new_value: String(newVal || "") });
+      if(updateData.pipelineStageId!==undefined||updateData.pipelineStatusId!==undefined)await validateLeadStep(tx,updateData.pipelineStageId===undefined?old.pipelineStageId:updateData.pipelineStageId,updateData.pipelineStatusId===undefined?old.pipelineStatusId:updateData.pipelineStatusId);
+      // Track changes for activity log
+      const activities: any[] = [];
+      const trackableFields = [
+        "pipelineStageId", "pipelineStatusId",
+        "stage", "leadType", "contactEmail", "phone", "serviceId", "company",
+        "leadOwner", "dealHandler", "dealValue", "value", "followUpDate",
+        "nextAction", "emotionalState", "decisionRole", "strategicTier",
+        "customHook", "objection", "outcome", "killReason", "leadKillReason", "internalRating", "frictionPoint",
+        "finalValue", "closureNote"
+      ];
+
+      for (const field of trackableFields) {
+        if (updateData[field] !== undefined) {
+          const oldVal = (old as any)[field];
+          const newVal = updateData[field];
+          if (String(oldVal) !== String(newVal)) {
+            activities.push({ field_name: field, old_value: String(oldVal || ""), new_value: String(newVal || "") });
+          }
         }
       }
-    }
 
-    // Auto-set resolved_at when moving to a terminal pipeline status or legacy outcome change
-    // Also auto-clear followUpDate on closure so closed leads don't appear in the follow-up system
-    let autoResolvedAt: Date | undefined;
-    let autoClearFollowUp = false;
-    if (updateData.pipelineStatusId) {
-      const newStatus = await db.select().from(pipelineStatusesTable)
-        .where(eq(pipelineStatusesTable.id, updateData.pipelineStatusId)).limit(1);
-      if (newStatus[0] && (newStatus[0].isWon || newStatus[0].isLost)) {
-        if (!old.resolvedAt) autoResolvedAt = new Date();
+      // Auto-set resolved_at when moving to a terminal pipeline status or legacy outcome change
+      // Also auto-clear followUpDate on closure so closed leads don't appear in the follow-up system
+      let autoResolvedAt: Date | undefined;
+      let autoClearFollowUp = false;
+      if (updateData.pipelineStatusId) {
+        const newStatus = await tx.select().from(pipelineStatusesTable)
+          .where(eq(pipelineStatusesTable.id, updateData.pipelineStatusId)).limit(1);
+        if (newStatus[0] && (newStatus[0].isWon || newStatus[0].isLost)) {
+          if (!old.resolvedAt) autoResolvedAt = new Date();
+          autoClearFollowUp = true;
+        }
+      } else if (updateData.outcome && updateData.outcome !== "wip" && !old.resolvedAt) {
+        autoResolvedAt = new Date();
         autoClearFollowUp = true;
       }
-    } else if (updateData.outcome && updateData.outcome !== "wip" && !old.resolvedAt) {
-      autoResolvedAt = new Date();
-      autoClearFollowUp = true;
-    }
 
-    const dbUpdate: any = { updatedAt: new Date() };
-    if (updateData.leadName !== undefined) dbUpdate.leadName = updateData.leadName;
-    if (updateData.description !== undefined) dbUpdate.description = updateData.description || null;
-    if (updateData.pipelineStageId !== undefined) dbUpdate.pipelineStageId = updateData.pipelineStageId;
-    if (updateData.pipelineStatusId !== undefined) dbUpdate.pipelineStatusId = updateData.pipelineStatusId;
-    if (updateData.stage !== undefined) dbUpdate.stage = updateData.stage;
-    if (updateData.leadType !== undefined) dbUpdate.leadType = updateData.leadType;
-    if (updateData.contactEmail !== undefined) dbUpdate.contactEmail = updateData.contactEmail;
-    if (updateData.phone !== undefined) dbUpdate.phone = updateData.phone;
-    if (updateData.serviceId !== undefined) dbUpdate.serviceId = updateData.serviceId;
-    if (updateData.company !== undefined) dbUpdate.company = updateData.company;
-    if (updateData.leadOwner !== undefined) dbUpdate.leadOwner = updateData.leadOwner;
-    if (updateData.dealHandler !== undefined) dbUpdate.dealHandler = updateData.dealHandler;
-    if (updateData.dealValue !== undefined) dbUpdate.dealValue = updateData.dealValue;
-    if (updateData.value !== undefined) dbUpdate.value = updateData.value;
-    if (updateData.followUpDate !== undefined) dbUpdate.followUpDate = updateData.followUpDate;
-    if (updateData.nextAction !== undefined) dbUpdate.nextAction = updateData.nextAction;
-    if (updateData.sourceContext !== undefined) dbUpdate.sourceContext = updateData.sourceContext;
-    if (updateData.emotionalState !== undefined) dbUpdate.emotionalState = updateData.emotionalState;
-    if (updateData.decisionRole !== undefined) dbUpdate.decisionRole = updateData.decisionRole;
-    if (updateData.strategicTier !== undefined) dbUpdate.strategicTier = updateData.strategicTier;
-    if (updateData.customHook !== undefined) dbUpdate.customHook = updateData.customHook;
-    if (updateData.objection !== undefined) dbUpdate.objection = updateData.objection;
-    if (updateData.outcome !== undefined) dbUpdate.outcome = updateData.outcome;
-    if (updateData.killReason !== undefined) dbUpdate.killReason = updateData.killReason;
-    if (updateData.leadKillReason !== undefined) dbUpdate.leadKillReason = updateData.leadKillReason || null;
-    if (updateData.internalRating !== undefined) dbUpdate.internalRating = updateData.internalRating;
-    if (updateData.frictionPoint !== undefined) dbUpdate.frictionPoint = updateData.frictionPoint;
-    if (updateData.resolvedAt !== undefined) dbUpdate.resolvedAt = updateData.resolvedAt;
-    if (autoResolvedAt) dbUpdate.resolvedAt = autoResolvedAt;
-    if (autoClearFollowUp) dbUpdate.followUpDate = null;
-    if (updateData.closureNote !== undefined) dbUpdate.closureNote = updateData.closureNote || null;
+      const dbUpdate: any = { updatedAt: new Date() };
+      if (updateData.leadName !== undefined) dbUpdate.leadName = updateData.leadName;
+      if (updateData.description !== undefined) dbUpdate.description = updateData.description || null;
+      if (updateData.pipelineStageId !== undefined) dbUpdate.pipelineStageId = updateData.pipelineStageId;
+      if (updateData.pipelineStatusId !== undefined) dbUpdate.pipelineStatusId = updateData.pipelineStatusId;
+      if (updateData.stage !== undefined) dbUpdate.stage = updateData.stage;
+      if (updateData.leadType !== undefined) dbUpdate.leadType = updateData.leadType;
+      if (updateData.contactEmail !== undefined) dbUpdate.contactEmail = updateData.contactEmail;
+      if (updateData.phone !== undefined) dbUpdate.phone = updateData.phone;
+      if (updateData.serviceId !== undefined) dbUpdate.serviceId = updateData.serviceId;
+      if (updateData.company !== undefined) dbUpdate.company = updateData.company;
+      if (updateData.leadOwner !== undefined) dbUpdate.leadOwner = updateData.leadOwner;
+      if (updateData.dealHandler !== undefined) dbUpdate.dealHandler = updateData.dealHandler;
+      if (updateData.dealValue !== undefined) dbUpdate.dealValue = updateData.dealValue;
+      if (updateData.value !== undefined) dbUpdate.value = updateData.value;
+      if (updateData.followUpDate !== undefined) dbUpdate.followUpDate = updateData.followUpDate;
+      if (updateData.nextAction !== undefined) dbUpdate.nextAction = updateData.nextAction;
+      if (updateData.sourceContext !== undefined) dbUpdate.sourceContext = updateData.sourceContext;
+      if (updateData.emotionalState !== undefined) dbUpdate.emotionalState = updateData.emotionalState;
+      if (updateData.decisionRole !== undefined) dbUpdate.decisionRole = updateData.decisionRole;
+      if (updateData.strategicTier !== undefined) dbUpdate.strategicTier = updateData.strategicTier;
+      if (updateData.customHook !== undefined) dbUpdate.customHook = updateData.customHook;
+      if (updateData.objection !== undefined) dbUpdate.objection = updateData.objection;
+      if (updateData.outcome !== undefined) dbUpdate.outcome = updateData.outcome;
+      if (updateData.killReason !== undefined) dbUpdate.killReason = updateData.killReason;
+      if (updateData.leadKillReason !== undefined) dbUpdate.leadKillReason = updateData.leadKillReason || null;
+      if (updateData.internalRating !== undefined) dbUpdate.internalRating = updateData.internalRating;
+      if (updateData.frictionPoint !== undefined) dbUpdate.frictionPoint = updateData.frictionPoint;
+      if (updateData.resolvedAt !== undefined) dbUpdate.resolvedAt = updateData.resolvedAt;
+      if (autoResolvedAt) dbUpdate.resolvedAt = autoResolvedAt;
+      if (autoClearFollowUp) dbUpdate.followUpDate = null;
+      if (updateData.closureNote !== undefined) dbUpdate.closureNote = updateData.closureNote || null;
 
-    // finalValue: track change + auto-set valueUpdatedAt/By
-    let valueHistoryEntry: any = null;
-    if (updateData.finalValue !== undefined) {
-      const oldFinal = old.finalValue;
-      const newFinal = updateData.finalValue || null;
-      if (String(oldFinal || "") !== String(newFinal || "")) {
-        valueHistoryEntry = {
-          id: uuidv4(),
-          leadId: req.params.id,
-          oldValue: oldFinal || old.dealValue || null,
-          newValue: newFinal,
-          changedBy: req.user!.userId,
-          reason: "Won Adjustment",
-        };
-      }
-      dbUpdate.finalValue = newFinal;
-      dbUpdate.valueUpdatedAt = new Date();
-      dbUpdate.valueUpdatedBy = req.user!.userId;
-    }
-
-    await db.update(leadsTable).set(dbUpdate).where(eq(leadsTable.id, req.params.id));
-
-    // Insert value history after lead update
-    if (valueHistoryEntry) {
-      await db.insert(leadValueHistoryTable).values(valueHistoryEntry);
-    }
-
-    if (companyIds !== undefined) {
-      const uniqueCompanyIds: string[] = [...new Set<string>((companyIds as string[]).filter(Boolean))];
-      await db.delete(leadCompaniesTable).where(eq(leadCompaniesTable.leadId, req.params.id));
-      if (uniqueCompanyIds.length > 0) {
-        await db.insert(leadCompaniesTable).values(
-          uniqueCompanyIds.map((cId: string) => ({
+      // finalValue: track change + auto-set valueUpdatedAt/By
+      let valueHistoryEntry: any = null;
+      if (updateData.finalValue !== undefined) {
+        const oldFinal = old.finalValue;
+        const newFinal = updateData.finalValue === 0 ? "0" : updateData.finalValue || null;
+        if (String(oldFinal || "") !== String(newFinal || "")) {
+          valueHistoryEntry = {
             id: uuidv4(),
             leadId: req.params.id,
-            companyId: cId,
+            oldValue: oldFinal || old.dealValue || null,
+            newValue: newFinal,
+            changedBy: req.user!.userId,
+            reason: "Won Adjustment",
+          };
+        }
+        dbUpdate.finalValue = newFinal;
+        dbUpdate.valueUpdatedAt = new Date();
+        dbUpdate.valueUpdatedBy = req.user!.userId;
+      }
+
+      await tx.update(leadsTable).set(dbUpdate).where(eq(leadsTable.id, req.params.id));
+
+      // Insert value history after lead update
+      if (valueHistoryEntry) {
+        await tx.insert(leadValueHistoryTable).values(valueHistoryEntry);
+      }
+
+      if (companyIds !== undefined) {
+        const uniqueCompanyIds: string[] = [...new Set<string>((companyIds as string[]).filter(Boolean))];
+        await tx.delete(leadCompaniesTable).where(eq(leadCompaniesTable.leadId, req.params.id));
+        if (uniqueCompanyIds.length > 0) {
+          await tx.insert(leadCompaniesTable).values(
+            uniqueCompanyIds.map((cId: string) => ({
+              id: uuidv4(),
+              leadId: req.params.id,
+              companyId: cId,
+            }))
+          );
+        }
+      }
+
+      // Log activities
+      if (activities.length > 0) {
+        await tx.insert(leadActivitiesTable).values(
+          activities.map((a) => ({
+            id: uuidv4(),
+            leadId: req.params.id,
+            userId: req.user!.userId,
+            action: "field_update",
+            fieldName: a.field_name,
+            oldValue: a.old_value,
+            newValue: a.new_value,
           }))
         );
+
       }
-    }
-
-    // Log activities
-    if (activities.length > 0) {
-      await db.insert(leadActivitiesTable).values(
-        activities.map((a) => ({
-          id: uuidv4(),
-          leadId: req.params.id,
-          userId: req.user!.userId,
-          action: "field_update",
-          fieldName: a.field_name,
-          oldValue: a.old_value,
-          newValue: a.new_value,
-        }))
-      );
-
+      await syncLead(tx,req.params.id,req.user!.userId);
+      return activities;
+    });
+    if(activities.length){
       // Send activity alert emails — owner + handler + followers, minus actor, deduped
       const updated = await db.select().from(leadsTable).where(eq(leadsTable.id, req.params.id)).limit(1);
       if (updated[0]) {
@@ -633,6 +648,7 @@ router.patch("/:id", requireAuth, requirePermission("leads", "update"), async (r
     const lead = await getLeadWithRelations(req.params.id);
     res.json(formatLead(lead));
   } catch (err) {
+    if(err instanceof ProjectError){res.status(err.status).json({message:err.message});return;}
     req.log.error({ err }, "Update lead error");
     res.status(500).json({ message: "Internal server error" });
   }
@@ -646,18 +662,23 @@ router.delete("/:id", requireAuth, requirePermission("leads", "delete"), async (
       return;
     }
 
-    await db.insert(auditLogTable).values({
-      id: uuidv4(),
-      userId: req.user!.userId,
-      action: "delete",
-      resource: "leads",
-      resourceId: req.params.id,
-      details: { leadName: lead[0].leadName },
+    await db.transaction(async (tx) => {
+
+      await tx.insert(auditLogTable).values({
+        id: uuidv4(),
+        userId: req.user!.userId,
+        action: "delete",
+        resource: "leads",
+        resourceId: req.params.id,
+        details: { leadName: lead[0].leadName },
     });
 
-    await db.delete(leadsTable).where(eq(leadsTable.id, req.params.id));
+    await tx.delete(leadsTable).where(eq(leadsTable.id, req.params.id));
+
+    });
     res.json({ success: true, message: "Lead deleted" });
   } catch (err) {
+    if ((err as any)?.cause?.constraint?.startsWith('projects_lead_id') || (err as any)?.constraint?.startsWith('projects_lead_id')) {res.status(409).json({message:'This lead is linked to a project and cannot be deleted.'});return;}
     req.log.error({ err }, "Delete lead error");
     res.status(500).json({ message: "Internal server error" });
   }

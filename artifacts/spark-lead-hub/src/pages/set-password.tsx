@@ -74,7 +74,7 @@ export function SetPassword() {
       <div className="auth-card animate-slide-in">
         {/* Brand */}
         <div className="auth-brand">
-          <BrandLogo height={28} />
+          <BrandLogo />
         </div>
 
         {success ? (

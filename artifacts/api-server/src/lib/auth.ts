@@ -21,7 +21,7 @@ export function verifyToken(token: string): JwtPayload {
   return jwt.verify(token, JWT_SECRET) as JwtPayload;
 }
 
-export interface AuthRequest extends Request {
+export interface AuthRequest extends Request<Record<string, string>> {
   user?: JwtPayload;
 }
 
@@ -133,7 +133,7 @@ export function requirePermission(resource: string, action: string) {
 export async function getPermissionsForRole(role: string): Promise<Record<string, Record<string, boolean>>> {
   if (role === "admin") {
     // Admin has unrestricted access to every resource and action
-    const resources = ["leads", "companies", "services", "pipeline", "reports", "settings", "team", "audit"];
+    const resources = ["projects", "project_pipeline", "leads", "companies", "services", "pipeline", "reports", "settings", "team", "audit"];
     const actions   = ["create", "read", "update", "delete", "export"];
     const perms: Record<string, Record<string, boolean>> = {};
     for (const r of resources) {

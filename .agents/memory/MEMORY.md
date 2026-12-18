@@ -2,3 +2,4 @@
 - [Generated API hook signatures](generated-api-hooks.md) — orval hooks take one options arg; extra args silently ignored, so 'fixing' calls can activate dead polling behavior.
 - [Notification bell panel layout](notification-panel-layout.md) — overlap reports weren't reproducible; missing user row is data-driven (no deal handler), reproduce with stress data before rewriting CSS.
 - [Slides artifact setup quirks](slides-artifact-setup.md) — fresh scaffolds may need missing catalog entries added to pnpm-workspace.yaml; workflows are named `artifacts/<slug>: web`.
+- [Project conversion policy](project-conversion.md) — confirmed status precedence, one-time closure field filling and project visibility defaults.

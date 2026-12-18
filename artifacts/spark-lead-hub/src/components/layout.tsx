@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import * as apiKeys from "@workspace/api-client-react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth, PermissionCheck } from "./auth-provider";
 import { useGetLeads, useGetCompanies, useGetServices } from "@workspace/api-client-react";
@@ -9,7 +10,7 @@ import {
   LayoutDashboard, Kanban, PlusCircle, Building2,
   Briefcase, BarChart3, Users, ShieldCheck, ScrollText,
   LogOut, ChevronLeft, ChevronRight, Menu, X, GitBranch, CalendarClock,
-  Sun, Moon
+  Sun, Moon, FolderKanban
 } from "lucide-react";
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -19,7 +20,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const { user, token, signOut, hasPermission } = useAuth();
 
   // Section visibility — hide entire group when none of its items are accessible
-  const hasMasterDataSection = hasPermission("companies", "read") ||
+  const hasMasterDataSection = hasPermission("project_pipeline", "read") || hasPermission("companies", "read") ||
                                hasPermission("services",  "read") ||
                                hasPermission("pipeline",  "read") ||
                                hasPermission("settings",  "read");
@@ -29,6 +30,35 @@ export function Layout({ children }: { children: React.ReactNode }) {
                                hasPermission("audit",    "read");
   const { theme, toggleTheme } = useTheme();
   const [location] = useLocation();
+
+  const drawer = useRef<HTMLElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!mobileOpen || !drawer.current) return;
+    const panel = drawer.current;
+    const previous = opener.current;
+    const media = window.matchMedia('(max-width: 768px)');
+    const resize = () => { if (!media.matches) setMobileOpen(false); };
+    const controls = () => Array.from(panel.querySelectorAll<HTMLElement>('a[href],button:not(:disabled),[tabindex="0"]')).filter(el => el.getClientRects().length);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { event.preventDefault(); setMobileOpen(false); }
+      if (event.key !== 'Tab') return;
+      const items = controls();
+      const index = items.indexOf(document.activeElement as HTMLElement);
+      if (index < 0 || (event.shiftKey ? index === 0 : index === items.length - 1)) {
+        event.preventDefault();
+        items[event.shiftKey ? items.length - 1 : 0]?.focus();
+      }
+    };
+    controls()[0]?.focus();
+    document.addEventListener('keydown', onKey);
+    media.addEventListener('change', resize);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      media.removeEventListener('change', resize);
+      previous?.focus();
+    };
+  }, [mobileOpen]);
 
   // Close mobile sidebar on route change
   useEffect(() => { setMobileOpen(false); }, [location]);
@@ -42,9 +72,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   // ── Sidebar count badges ──────────────────────────────
   const enabled = !!token;
-  const { data: allLeads = [] }     = useGetLeads({ query: { enabled, staleTime: 60_000 } });
-  const { data: allCompanies = [] } = useGetCompanies({ query: { enabled, staleTime: 60_000 } });
-  const { data: allServices = [] }  = useGetServices({ query: { enabled, staleTime: 60_000 } });
+  const { data: allLeads = [] }     = useGetLeads({ query: { queryKey: apiKeys.getGetLeadsQueryKey(), enabled, staleTime: 60_000 } });
+  const { data: allCompanies = [] } = useGetCompanies({ query: { queryKey: apiKeys.getGetCompaniesQueryKey(), enabled, staleTime: 60_000 } });
+  const { data: allServices = [] }  = useGetServices({ query: { queryKey: apiKeys.getGetServicesQueryKey(), enabled, staleTime: 60_000 } });
 
   const followUpCount = (allLeads as any[]).filter((l: any) => {
     if (!l.activeFollowUpDate) return false;
@@ -166,7 +196,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {mobileOpen && (
         <div className="sidebar-overlay" onClick={() => setMobileOpen(false)} />
       )}
-      <aside className={`sidebar${collapsed ? " collapsed" : ""}${mobileOpen ? " mobile-open" : ""}`} style={{ padding: 0, display: "flex", flexDirection: "column" }}>
+      <aside ref={drawer} id="navigation-sidebar" role={mobileOpen ? "dialog" : undefined} aria-modal={mobileOpen || undefined} aria-label="Navigation" className={`sidebar${collapsed ? " collapsed" : ""}${mobileOpen ? " mobile-open" : ""}`} style={{ padding: 0, display: "flex", flexDirection: "column" }}>
         {/* Brand */}
         <div style={{
           display: "flex",
@@ -181,6 +211,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           {!collapsed && <BrandLogo layout="horizontal" ortHeight={22} nameSize={20} gap={10} />}
         </div>
 
+        {mobileOpen && <button className="btn btn-ghost" style={{position:'absolute',right:6,top:14}} aria-label="Close navigation" onClick={()=>setMobileOpen(false)}><X size={16}/></button>}
         {/* Nav */}
         <nav style={{
           flex: 1,
@@ -198,6 +229,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </PermissionCheck>
           <NavItem href="/follow-up" icon={CalendarClock} label="Follow Up" badge={followUpCount} />
 
+          <PermissionCheck resource="projects" action="read">
+            <SectionLabel title="Ongoing Projects" />
+            <NavItem href="/projects" icon={FolderKanban} label="Projects" />
+          </PermissionCheck>
           {hasMasterDataSection && (
             <>
               <SectionLabel title="Master Data" />
@@ -207,9 +242,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <PermissionCheck resource="services" action="read">
                 <NavItem href="/master/services" icon={Briefcase} label="Services" badge={servicesCount} />
               </PermissionCheck>
-              <PermissionCheck resource="pipeline" action="read">
+              {(hasPermission("pipeline","read") || hasPermission("project_pipeline","read")) && (
                 <NavItem href="/master/pipeline" icon={GitBranch} label="Pipeline" />
-              </PermissionCheck>
+              )}
             </>
           )}
 
@@ -360,11 +395,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <button
               className="btn btn-ghost btn-icon"
               onClick={() => setMobileOpen(true)}
-              aria-label="Open navigation"
+              ref={opener} aria-controls="navigation-sidebar" aria-expanded={mobileOpen} aria-label="Open navigation"
             >
               <Menu size={20} />
             </button>
-            <BrandLogo height={20} />
+            <BrandLogo />
           </div>
           <div className="avatar" style={{ width: 28, height: 28, fontSize: 11 }}>
             {user?.displayName?.[0] ?? "?"}
@@ -373,8 +408,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {children}
       </main>
 
-      {/* Floating Action Button — create lead from any page */}
-      <PermissionCheck resource="leads" action="create">
+      {/* Project execution has no manual creation action. */}
+      {location !== "/projects" && !mobileOpen && <PermissionCheck resource="leads" action="create">
         <button
           onClick={() => setFabOpen(true)}
           title="Create Lead"
@@ -411,7 +446,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         >
           <PlusCircle size={24} />
         </button>
-      </PermissionCheck>
+      </PermissionCheck>}
 
       <CreateLeadDrawer open={fabOpen} onClose={() => setFabOpen(false)} />
     </div>

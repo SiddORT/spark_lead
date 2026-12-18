@@ -141,7 +141,7 @@ export function Permissions() {
           <div key={resource} className="permission-section">
             <div className="permission-section-header">
               <span className="permission-section-dot" />
-              <span className="permission-section-title" style={{ textTransform: "capitalize" }}>{resource}</span>
+              <span className="permission-section-title" style={{ textTransform: "capitalize" }}>{resource.replaceAll("_", " ")}</span>
             </div>
             <table className="permission-table">
               <thead>
@@ -194,7 +194,7 @@ export function Permissions() {
                               <Lock
                                 size={11}
                                 style={{ color: "var(--text-muted)", flexShrink: 0 }}
-                                title={`Enable Read permission for ${r} first`}
+                                aria-label={`Enable Read permission for ${r} first`}
                               />
                             )}
                           </div>

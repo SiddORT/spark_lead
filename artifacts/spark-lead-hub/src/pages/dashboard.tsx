@@ -1,3 +1,4 @@
+import * as apiKeys from "@workspace/api-client-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import {
   useGetLeads, useGetAnalyticsStats, useGetLeadTrend,
@@ -139,8 +140,8 @@ export function Dashboard() {
   // BroadcastChannel sync), which disables the fetches and hides the UI.
   const canReadLeads = hasPermission("leads", "read");
 
-  const { data: leads = [], isLoading: leadsLoading } = useGetLeads({ query: { enabled: canReadLeads } });
-  const { data: trendData = [] } = useGetLeadTrend({ query: { enabled: canReadLeads } });
+  const { data: leads = [], isLoading: leadsLoading } = useGetLeads({ query: { queryKey: apiKeys.getGetLeadsQueryKey(), enabled: canReadLeads } });
+  const { data: trendData = [] } = useGetLeadTrend({ query: { queryKey: apiKeys.getGetLeadTrendQueryKey(), enabled: canReadLeads } });
   const { data: pipelineStages = [] } = usePipelineStages();
   const { data: services = [] } = useGetServices();
   const { data: allCompanies = [] } = useGetCompanies();

@@ -1,3 +1,4 @@
+import * as apiKeys from "@workspace/api-client-react";
 import { useState, useEffect } from "react";
 import {
   useCreateLead, useGetServices, useGetServiceCompanies,
@@ -195,7 +196,7 @@ export function NewLead() {
   }, []);
 
   const { data: companies } = useGetServiceCompanies(formData.serviceId, {
-    query: { enabled: !!formData.serviceId },
+    query: { queryKey: apiKeys.getGetServiceCompaniesQueryKey(formData.serviceId), enabled: !!formData.serviceId },
   });
 
   const set = (key: string, value: any) => setFormData((f: any) => ({ ...f, [key]: value }));
