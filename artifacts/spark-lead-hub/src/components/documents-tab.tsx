@@ -1,9 +1,10 @@
 import { useState, useRef } from "react";
 import {
-  File, FileText, FileSpreadsheet, FileImage, FileVideo, FileAudio, FileArchive,
+  GitBranch, CircleDot, File, FileText, FileSpreadsheet, FileImage, FileVideo, FileAudio, FileArchive,
   Presentation, CloudUpload, Trash2, ExternalLink, Download, Loader2, FolderOpen,
   type LucideIcon,
 } from "lucide-react";
+import { useAuth } from "./auth-provider";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { useQueryClient } from "@tanstack/react-query";
@@ -13,8 +14,11 @@ const BASE_URL = import.meta.env.BASE_URL?.replace(/\/$/, "") || "";
 const API_BASE = `${BASE_URL}/api`;
 const STORAGE_BASE = `${BASE_URL}/api/storage`;
 
+export { DocumentAction } from './document-action';
+import { DocumentAction } from './document-action';
+
 function formatFileSize(bytes: number | null | undefined): string {
-  if (!bytes) return "";
+  if (bytes == null) return "";
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -93,6 +97,7 @@ function useLeadDocuments(leadId: string, token: string) {
 }
 
 export function DocumentsTab({ leadId, leadStageName, leadStatusName, token }: DocumentsTabProps) {
+  const canEdit = useAuth().hasPermission("leads", "update");
   const { docs, setDocs, loading, loaded, fetchDocs } = useLeadDocuments(leadId, token);
   const [uploading, setUploading] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -221,7 +226,7 @@ export function DocumentsTab({ leadId, leadStageName, leadStatusName, token }: D
         <button
           className="btn btn-primary btn-sm"
           onClick={() => fileInputRef.current?.click()}
-          disabled={uploading}
+          disabled={!canEdit || uploading}
           type="button"
           title="Upload files to this lead"
           style={{ display: "flex", alignItems: "center", gap: 6 }}
@@ -233,10 +238,10 @@ export function DocumentsTab({ leadId, leadStageName, leadStatusName, token }: D
         {(leadStageName || leadStatusName) && (
           <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
             {leadStageName && (
-              <span className="docs-context-chip is-stage">📍 {leadStageName}</span>
+              <span className="docs-context-chip is-stage"><GitBranch size={12} /> {leadStageName}</span>
             )}
             {leadStatusName && (
-              <span className="docs-context-chip is-status">📌 {leadStatusName}</span>
+              <span className="docs-context-chip is-status"><CircleDot size={12} /> {leadStatusName}</span>
             )}
           </div>
         )}
@@ -273,10 +278,10 @@ export function DocumentsTab({ leadId, leadStageName, leadStatusName, token }: D
                   <div className="docs-name" title={doc.fileName}>{doc.fileName}</div>
                   <div className="docs-sub">
                     {doc.stage && (
-                      <span className="docs-chip is-stage">📍 {doc.stage}</span>
+                      <span className="docs-chip is-stage"><GitBranch size={12} /> {doc.stage}</span>
                     )}
                     {doc.status && (
-                      <span className="docs-chip is-status">📌 {doc.status}</span>
+                      <span className="docs-chip is-status"><CircleDot size={12} /> {doc.status}</span>
                     )}
                     {(doc.stage || doc.status) && doc.fileSize && (
                       <span className="docs-dot">·</span>
@@ -293,29 +298,27 @@ export function DocumentsTab({ leadId, leadStageName, leadStatusName, token }: D
                   </div>
                 </div>
                 <div className="docs-actions">
-                  <a
-                    href={doc.fileUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <DocumentAction
+                    url={doc.fileUrl} name={doc.fileName}
                     className="docs-action-btn"
                     title="View Document"
                     aria-label={`View ${doc.fileName}`}
                   >
                     <ExternalLink size={15} />
-                  </a>
-                  <a
-                    href={doc.fileUrl}
-                    download={doc.fileName}
+                  </DocumentAction>
+                  <DocumentAction
+                    url={doc.fileUrl} name={doc.fileName}
+                    download
                     className="docs-action-btn"
                     title="Download Document"
                     aria-label={`Download ${doc.fileName}`}
                   >
                     <Download size={15} />
-                  </a>
+                  </DocumentAction>
                   <button
                     className="docs-action-btn is-danger"
                     onClick={() => handleDelete(doc.id)}
-                    disabled={deletingId === doc.id}
+                    disabled={!canEdit || deletingId === doc.id}
                     title="Delete Document"
                     aria-label={`Delete ${doc.fileName}`}
                     type="button"

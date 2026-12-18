@@ -6,10 +6,14 @@ import { eq, and, desc } from "drizzle-orm";
 import { requireAuth } from "../lib/auth";
 import type { AuthRequest } from "../lib/auth";
 
+import { documentAccess } from '../lib/document-access';
+import { validId } from '../lib/conversion';
+import { ObjectStorageService } from '../lib/objectStorage';
+const storage = new ObjectStorageService();
 const router = Router({ mergeParams: true });
 
 // GET /api/leads/:leadId/documents
-router.get("/", requireAuth, async (req: AuthRequest, res) => {
+router.get("/", requireAuth, documentAccess, async (req: AuthRequest, res) => {
   try {
     const { leadId } = req.params;
     const docs = await db
@@ -40,7 +44,7 @@ router.get("/", requireAuth, async (req: AuthRequest, res) => {
 });
 
 // POST /api/leads/:leadId/documents
-router.post("/", requireAuth, async (req: AuthRequest, res) => {
+router.post("/", requireAuth, documentAccess, async (req: AuthRequest, res) => {
   try {
     const { leadId } = req.params;
     const { fileName, fileUrl, fileSize, mimeType, stage, status, noteId } = req.body;
@@ -49,6 +53,13 @@ router.post("/", requireAuth, async (req: AuthRequest, res) => {
       return void res.status(400).json({ message: "fileName and fileUrl are required" });
     }
 
+    const prefix = `/api/storage/objects/uploads/${req.user!.userId}/`;
+    if (typeof fileUrl !== 'string' || !fileUrl.startsWith(prefix) || !validId(fileUrl.slice(prefix.length))) {
+      return void res.status(400).json({message:'Invalid document path.'});
+    }
+    const object = await storage.getObjectEntityFile(fileUrl.slice('/api/storage'.length));
+    const [metadata] = await object.getMetadata();
+    if (Number(metadata.size) !== fileSize) return void res.status(400).json({message:'File size mismatch.'});
     const docId = uuidv4();
     // Atomic: document record + timeline activity succeed or fail together
     await db.transaction(async (tx) => {
@@ -57,7 +68,7 @@ router.post("/", requireAuth, async (req: AuthRequest, res) => {
         leadId,
         fileName,
         fileUrl,
-        fileSize: fileSize || null,
+        fileSize: fileSize ?? null,
         mimeType: mimeType || null,
         uploadedBy: req.user!.userId,
         stage: stage || null,
@@ -105,7 +116,7 @@ router.post("/", requireAuth, async (req: AuthRequest, res) => {
 });
 
 // DELETE /api/leads/:leadId/documents/:docId
-router.delete("/:docId", requireAuth, async (req: AuthRequest, res) => {
+router.delete("/:docId", requireAuth, documentAccess, async (req: AuthRequest, res) => {
   try {
     const { leadId, docId } = req.params;
 

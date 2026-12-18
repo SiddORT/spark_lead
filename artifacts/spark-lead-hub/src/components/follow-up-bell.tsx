@@ -1,3 +1,4 @@
+import { calendarDate } from "@/lib/utils";
 import { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -16,7 +17,7 @@ type Status = "OVERDUE" | "TODAY" | "UPCOMING";
 function getStatus(dateStr: string): Status {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const d = new Date(dateStr);
+  const d = calendarDate(dateStr);
   d.setHours(0, 0, 0, 0);
   const diff = differenceInCalendarDays(d, today);
   if (diff < 0) return "OVERDUE";

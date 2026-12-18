@@ -57,7 +57,15 @@ export interface ProjectSnapshot {
   initialStatus: string | null;
 }
 
+export type ProjectInitialization = {
+  at: string;
+  stage: string;
+  status: string;
+};
+
 export interface Project {
+  visitedStageIds?: string[];
+  initialization?: ProjectInitialization;
   id: string;
   leadId: string;
   /** @nullable */

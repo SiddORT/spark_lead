@@ -17,9 +17,14 @@ export const parseDealValue = (val: string | null | undefined) => {
   return isNaN(num) ? 0 : num;
 };
 
+// Calendar-only fields are local dates, not UTC instants.
+export function calendarDate(value: string) {
+  return new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value);
+}
+
 export function formatFullDate(dateStr: string | null | undefined): string {
   if (!dateStr) return "—";
-  const d = new Date(dateStr);
+  const d = calendarDate(dateStr);
   if (isNaN(d.getTime())) return "—";
   return new Intl.DateTimeFormat("en-IN", {
     weekday: "long", day: "2-digit", month: "short", year: "numeric",
@@ -28,7 +33,7 @@ export function formatFullDate(dateStr: string | null | undefined): string {
 
 export function formatShortDate(dateStr: string | null | undefined): string {
   if (!dateStr) return "—";
-  const d = new Date(dateStr);
+  const d = calendarDate(dateStr);
   if (isNaN(d.getTime())) return "—";
   return new Intl.DateTimeFormat("en-IN", {
     weekday: "short", day: "2-digit", month: "short", year: "numeric",

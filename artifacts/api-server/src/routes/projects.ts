@@ -234,7 +234,15 @@ async function readProject(tx: Tx, user: JwtPayload, id: string, lock = false) {
     (user.role === "admin" ||
       lead.owner === user.userId ||
       lead.handler === user.userId);
+  // Audit entries retain IDs across renames, even for events predating this view.
+  const [history] = (await tx.execute(sql`
+    select array_agg(distinct details->>'stageId') filter(where details->>'stageId' is not null) visited,
+      (jsonb_agg(details) filter(where action='pipeline_initialized')) -> 0 as initialization
+    from audit_log where resource='projects' and resource_id=${row.id}
+    and action in ('converted','backfilled','progress_update','pipeline_initialized')`)).rows;
   return api.GetProjectResponse.parse({
+    visitedStageIds: history.visited ?? [],
+    initialization: history.initialization ?? undefined,
     ...row,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -380,6 +388,7 @@ router.post(
           });
         return {
           ...row,
+          visitedStageIds: [...new Set([...(row.visitedStageIds ?? []), row.stageId, stageId].filter(Boolean))],
           stageId,
           statusId,
           revision: revision + 1,

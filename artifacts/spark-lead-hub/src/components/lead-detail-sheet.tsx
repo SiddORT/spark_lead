@@ -14,11 +14,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { format, formatDistanceToNow, addDays } from "date-fns";
 import { formatFullDate } from "@/lib/utils";
 import {
-  Check, Send, Clock, Trash2, X, ChevronDown,
+  GitBranch, Check, Send, Clock, Trash2, X, ChevronDown,
   FileText, MessageSquare, History, Copy, CalendarClock, Search, AlertTriangle,
   TrendingUp, Folder, Users, UserPlus, UserMinus, Eye, Download, ExternalLink,
 } from "lucide-react";
-import { DocumentsTab } from "./documents-tab";
+import { DocumentsTab, DocumentAction } from "./documents-tab";
 import { useLocation } from "wouter";
 import { useUserMap } from "@/hooks/use-user-map";
 import { useAuth, PermissionCheck } from "./auth-provider";
@@ -414,32 +414,30 @@ function DocTimelineEntry({
             )}
           </span>
           {payload.stage && (
-            <span className="doc-timeline-stage">📍 {payload.stage}</span>
+            <span className="doc-timeline-stage"><GitBranch size={12} /> {payload.stage}</span>
           )}
         </div>
         {verb === "uploaded" && (
           <div className="doc-timeline-actions">
             {url ? (
               <>
-                <a
-                  href={url}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <DocumentAction
+                  url={url} name={payload.fileName || "Document"}
                   className="doc-timeline-btn"
                   title="View document"
                 >
                   <ExternalLink size={12} />
                   <span className="doc-timeline-btn-label">View</span>
-                </a>
-                <a
-                  href={url}
-                  download={payload.fileName || true}
+                </DocumentAction>
+                <DocumentAction
+                  url={url} name={payload.fileName || "Document"}
+                  download
                   className="doc-timeline-btn"
                   title="Download document"
                 >
                   <Download size={12} />
                   <span className="doc-timeline-btn-label">Download</span>
-                </a>
+                </DocumentAction>
               </>
             ) : (
               <span
@@ -1342,6 +1340,30 @@ export function LeadDetailSheet({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
 
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!open || !panel) return;
+    const previous = document.activeElement as HTMLElement | null;
+    panel.focus({preventScroll: true});
+    return () => { if (previous?.isConnected) previous.focus({preventScroll:true}); };
+  }, [open]);
+
+  // Focus may return to the document body after a portaled preview closes.
+  useEffect(() => {
+    if (!open) return;
+    function dismissLead(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.repeat) return;
+      if (document.querySelector('dialog[open], .followers-modal-overlay, .cselect-portal-panel, [role="listbox"]')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (confirmingDelete) setConfirmingDelete(false);
+      else onOpenChange(false);
+    }
+    document.addEventListener('keydown', dismissLead, true);
+    return () => document.removeEventListener('keydown', dismissLead, true);
+  }, [open, confirmingDelete, onOpenChange]);
+
   // ── Reset scroll to top whenever a new lead is loaded ──
   useEffect(() => {
     if (bodyRef.current) bodyRef.current.scrollTop = 0;
@@ -1555,7 +1577,16 @@ export function LeadDetailSheet({
       />
 
       {/* ── Sheet panel ── */}
-      <div className="lead-sheet">
+      <div className="lead-sheet" ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Lead details"
+        onKeyDown={(event) => {
+          if (event.defaultPrevented || !event.currentTarget.contains(event.target as Node) || document.querySelector('dialog[open], .followers-modal-overlay, [role="listbox"]')) return;
+          if (event.key !== 'Tab') return;
+          const targets = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button, input, textarea, select, a[href], [tabindex]'))
+            .filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length);
+          const first = targets[0], last = targets[targets.length - 1];
+          if (event.shiftKey && (event.target === first || event.target === event.currentTarget)) { event.preventDefault(); last?.focus(); }
+          else if (!event.shiftKey && event.target === last) { event.preventDefault(); first?.focus(); }
+        }}>
 
         {/* ── Top bar ── */}
         <div className="sheet-topbar">

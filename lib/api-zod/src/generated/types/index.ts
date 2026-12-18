@@ -48,6 +48,7 @@ export * from "./project";
 export * from "./projectConfigInput";
 export * from "./projectEvent";
 export * from "./projectHistory";
+export * from "./projectInitialization";
 export * from "./projectPage";
 export * from "./projectProgress";
 export * from "./projectSnapshot";

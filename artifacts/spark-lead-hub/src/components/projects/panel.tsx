@@ -73,7 +73,6 @@ function Conversion({ p }: { p: Project }) {
     <Fields
       items={{
         "Originating lead": s.name,
-        "Lead reference": p.leadId,
         Outcome: "Closed – Won",
         "Closed by": s.closedBy || "Not recorded",
         "Lead closed": date(s.closedAt),
@@ -103,12 +102,11 @@ function Progress({ p, steps }: Context) {
               ref={i === index ? current : null}
               aria-current={i === index ? "step" : undefined}
               style={{
-                borderColor: i <= index ? s.color : undefined,
-                opacity: i > index && index >= 0 ? 0.75 : 1,
+                borderColor: i === index ? s.color : undefined,
               }}
             >
-              <span style={{ background: s.color }}>
-                {i < index ? <Check size={14} /> : i + 1}
+              <span style={{ borderColor: s.color }} aria-label={i === index ? 'Current' : p.visitedStageIds?.includes(s.id) ? 'Visited' : 'Not recorded as visited'}>
+                {i !== index && p.visitedStageIds?.includes(s.id) ? <Check size={14} /> : i + 1}
               </span>
               {s.name}
               {i === index && (
@@ -159,10 +157,9 @@ export function ProjectPanel({
             <>
               <div className="pj-row flex-wrap">
                 <Labels p={p} steps={steps} />
-                <strong>{money(s.finalValue)}</strong>
               </div>
-              <div className="pj-row flex-wrap">
-                <small>Lead · {p.leadId}</small>
+              <div className="pj-row pj-meta flex-wrap">
+                <strong>Value: {money(s.finalValue)}</strong>
                 {p.canViewLead && (
                   <button
                     className="pj-link"
@@ -445,7 +442,7 @@ function Events({ p, timeline = false }: { p: Project; timeline?: boolean }) {
           <h3>Project update history</h3>
           <input
             className="field-input"
-            placeholder="Search updates…"
+            aria-label="Search updates" placeholder="Search updates…"
             value={search}
             onChange={(e) => type(e.target.value)}
           />
@@ -482,7 +479,7 @@ function Events({ p, timeline = false }: { p: Project; timeline?: boolean }) {
             );
             return (
               <article key={e.id} className="pj-box pj-stack">
-                <div className="pj-row">
+                <div className="pj-row pj-actor">
                   {e.avatar ? (
                     <img
                       alt=""
@@ -510,6 +507,16 @@ function Events({ p, timeline = false }: { p: Project; timeline?: boolean }) {
               </article>
             );
           })}
+          {timeline && !data.more && p.initialization && (
+            <article className="pj-box pj-stack">
+              <strong>System · Project pipeline initialized</strong>
+              <small>{date(p.initialization.at)}</small>
+              <div className="pj-row flex-wrap">
+                <span className="pj-chip">{p.initialization.stage}</span>
+                <span className="pj-chip">{p.initialization.status}</span>
+              </div>
+            </article>
+          )}
           {timeline && !data.more && (
             <article className="pj-box pj-stack">
               <strong className="pj-row">

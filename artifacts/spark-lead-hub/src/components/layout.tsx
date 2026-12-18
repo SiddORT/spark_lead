@@ -1,3 +1,4 @@
+import { calendarDate } from "@/lib/utils";
 import * as apiKeys from "@workspace/api-client-react";
 import { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "wouter";
@@ -78,7 +79,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   const followUpCount = (allLeads as any[]).filter((l: any) => {
     if (!l.activeFollowUpDate) return false;
-    const d = new Date(l.activeFollowUpDate);
+    const d = calendarDate(l.activeFollowUpDate);
     const today = new Date();
     today.setHours(23, 59, 59, 999);
     return d <= today;

@@ -1,3 +1,4 @@
+import { calendarDate } from "@/lib/utils";
 import { useState, useMemo, useEffect } from "react";
 import { useGetLeads, useGetServices, useGetCompanies } from "@workspace/api-client-react";
 import { usePipelineStages } from "@/hooks/use-pipeline";
@@ -23,7 +24,7 @@ const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 function getOverdueDays(followUpDate: string): number {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const follow = new Date(followUpDate);
+  const follow = calendarDate(followUpDate);
   follow.setHours(0, 0, 0, 0);
   return differenceInCalendarDays(today, follow);
 }
@@ -142,7 +143,7 @@ export function FollowUp() {
     return (leads as any[]).filter((l: any) => {
       if (l.statusIsWon || l.statusIsLost) return false;
       if (!l.activeFollowUpDate) return false;
-      const follow = new Date(l.activeFollowUpDate);
+      const follow = calendarDate(l.activeFollowUpDate);
       follow.setHours(0, 0, 0, 0);
       return follow.getTime() <= today.getTime();
     });

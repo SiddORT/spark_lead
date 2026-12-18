@@ -5,9 +5,12 @@
  * Spark Lead Hub API
  * OpenAPI spec version: 0.1.0
  */
+import type { ProjectInitialization } from "./projectInitialization";
 import type { ProjectSnapshot } from "./projectSnapshot";
 
 export interface Project {
+  visitedStageIds?: string[];
+  initialization?: ProjectInitialization;
   id: string;
   leadId: string;
   /** @nullable */

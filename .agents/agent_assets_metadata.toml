@@ -49,3 +49,17 @@ mtime_ms = 1797625771554
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/e9aa5bb0-52a5-4943-9137-861f7e371951/fecc9686-8fb3-4b69-bdc9-eff660287aea"
 storage_version_token = "1797625779142375"
 content_type = "text/html"
+
+[[outputs]]
+id = "KugZNSpRmhHJ3xPXFSZRt"
+uri = "file://generated-artifacts/SparkLead-Phase-2.html"
+type = "html"
+title = "SparkLead Phase 2 — verification and release readiness"
+description = "Self-contained report with 21 screenshots, both acceptance checklists, test evidence, open issues and the gated migration and recovery plan."
+logical_id = "e8eb26d5-71e3-4291-9846-0d94b582273c"
+content_hash = "sha256:86cd6a605fa7de8f2249be5a0390900f6fff89735cf2f37f36340b24a302e54f"
+size = 1697572
+mtime_ms = 1797629305401
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/e8eb26d5-71e3-4291-9846-0d94b582273c/1c13f1e7-fae8-4837-b9b3-bd1639d79cb8"
+storage_version_token = "1797629315997975"
+content_type = "text/html"

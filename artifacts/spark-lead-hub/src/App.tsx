@@ -6,10 +6,10 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, ProtectedRoute, useAuth } from "@/components/auth-provider";
 import { Layout } from "@/components/layout";
 import { ThemeProvider } from "@/components/theme-provider";
-import { Dashboard } from "@/pages/dashboard";
-import { KanbanBoard } from "@/pages/kanban";
+const Dashboard = React.lazy(() => import("@/pages/dashboard").then(m => ({default: m.Dashboard})));
+const KanbanBoard = React.lazy(() => import("@/pages/kanban").then(m => ({default: m.KanbanBoard})));
 import { NewLead } from "@/pages/leads-new";
-import { Analytics } from "@/pages/analytics";
+const Analytics = React.lazy(() => import("@/pages/analytics").then(m => ({default: m.Analytics})));
 import { Team } from "@/pages/team";
 import { Companies, Services } from "@/pages/master-data";
 import { Projects } from "./pages/projects";
@@ -163,10 +163,10 @@ function Router() {
 
       {/* ── Always-accessible protected pages ── */}
       <Route path="/">
-        <ProtectedLayout><Dashboard /></ProtectedLayout>
+        <ProtectedLayout><React.Suspense fallback={<div className="page" role="status">Loading…</div>}><Dashboard /></React.Suspense></ProtectedLayout>
       </Route>
       <Route path="/kanban">
-        <ProtectedLayout><KanbanBoard /></ProtectedLayout>
+        <ProtectedLayout><React.Suspense fallback={<div className="page" role="status">Loading…</div>}><KanbanBoard /></React.Suspense></ProtectedLayout>
       </Route>
       <Route path="/follow-up">
         <ProtectedLayout><FollowUp /></ProtectedLayout>
@@ -183,7 +183,7 @@ function Router() {
       <Route path="/analytics">
         <ProtectedLayout>
           <PermissionRoute resource="reports" action="read">
-            <Analytics />
+            <React.Suspense fallback={<div className="page" role="status">Loading…</div>}><Analytics /></React.Suspense>
           </PermissionRoute>
         </ProtectedLayout>
       </Route>

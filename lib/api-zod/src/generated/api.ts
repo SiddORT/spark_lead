@@ -60,6 +60,14 @@ export const GetProjectsQueryParams = zod.object({
 export const GetProjectsResponse = zod.object({
   rows: zod.array(
     zod.object({
+      visitedStageIds: zod.array(zod.string()).optional(),
+      initialization: zod
+        .object({
+          at: zod.string(),
+          stage: zod.string(),
+          status: zod.string(),
+        })
+        .optional(),
       id: zod.string().uuid(),
       leadId: zod.string().uuid(),
       stageId: zod.string().nullable(),
@@ -98,6 +106,14 @@ export const GetProjectParams = zod.object({
 });
 
 export const GetProjectResponse = zod.object({
+  visitedStageIds: zod.array(zod.string()).optional(),
+  initialization: zod
+    .object({
+      at: zod.string(),
+      stage: zod.string(),
+      status: zod.string(),
+    })
+    .optional(),
   id: zod.string().uuid(),
   leadId: zod.string().uuid(),
   stageId: zod.string().nullable(),
@@ -163,6 +179,14 @@ export const SubmitProgressBody = zod.object({
 });
 
 export const SubmitProgressResponse = zod.object({
+  visitedStageIds: zod.array(zod.string()).optional(),
+  initialization: zod
+    .object({
+      at: zod.string(),
+      stage: zod.string(),
+      status: zod.string(),
+    })
+    .optional(),
   id: zod.string().uuid(),
   leadId: zod.string().uuid(),
   stageId: zod.string().nullable(),
