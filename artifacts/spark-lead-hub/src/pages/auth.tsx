@@ -164,7 +164,7 @@ export function AuthPage() {
           WebkitBackdropFilter: "blur(18px)",
           border: `1px solid ${isLight ? "rgba(0,174,236,0.14)" : "rgba(0,174,236,0.16)"}`,
           borderRadius: 24,
-          padding: "42px",
+          padding: "clamp(18px, calc(15vw - 30px), 42px)",
           boxShadow: isLight
             ? "0 20px 60px rgba(0,0,0,0.10)"
             : "0 20px 60px rgba(0,0,0,0.45), 0 0 40px rgba(0,174,236,0.08)",
@@ -187,13 +187,13 @@ export function AuthPage() {
             </p>
           )}
           {error && (
-            <div style={{
+            <div role="alert" style={{
               marginBottom: 20,
               padding: "11px 16px",
               borderRadius: 10,
               background: "rgba(220,50,50,0.08)",
               border: "1px solid rgba(220,50,50,0.22)",
-              color: "hsl(0,70%,58%)",
+              color: isLight ? "#9f1d27" : "#ff9393",
               fontSize: 14,
               fontFamily: "var(--font-body)",
             }}>
@@ -203,16 +203,16 @@ export function AuthPage() {
 
           <form onSubmit={handleLogin} style={{ display: "flex", flexDirection: "column", gap: 18 }}>
             <div>
-              <label style={{
+              <label htmlFor="login-email" style={{
                 display: "block", marginBottom: 7,
                 fontSize: 12, fontWeight: 600, letterSpacing: "0.06em", textTransform: "uppercase",
-                color: isLight ? "rgba(0,0,0,0.45)" : "rgba(255,255,255,0.38)",
+                color: isLight ? "#485769" : "#b0bfd1",
                 fontFamily: "var(--font-body)",
               }}>
                 Email address
               </label>
               <input
-                type="email"
+                id="login-email" autoComplete="username" type="email"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 placeholder="you@company.com"
@@ -224,17 +224,17 @@ export function AuthPage() {
             </div>
 
             <div>
-              <label style={{
+              <label htmlFor="login-password" style={{
                 display: "block", marginBottom: 7,
                 fontSize: 12, fontWeight: 600, letterSpacing: "0.06em", textTransform: "uppercase",
-                color: isLight ? "rgba(0,0,0,0.45)" : "rgba(255,255,255,0.38)",
+                color: isLight ? "#485769" : "#b0bfd1",
                 fontFamily: "var(--font-body)",
               }}>
                 Password
               </label>
               <div style={{ position: "relative" }}>
                 <input
-                  type={showPassword ? "text" : "password"}
+                  id="login-password" autoComplete="current-password" type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={e => setPassword(e.target.value)}
                   placeholder="••••••••"
@@ -275,7 +275,7 @@ export function AuthPage() {
                 width: "100%", height: 50,
                 marginTop: 6,
                 background: "linear-gradient(135deg, #00AEEC 0%, #0095D9 100%)",
-                color: "#ffffff",
+                color: "#05192b",
                 border: "none",
                 borderRadius: 12,
                 fontSize: 15,
@@ -306,13 +306,13 @@ export function AuthPage() {
             borderTop: `1px solid ${isLight ? "rgba(0,0,0,0.07)" : "rgba(255,255,255,0.06)"}`,
             textAlign: "center",
             fontSize: 14,
-            color: isLight ? "rgba(0,0,0,0.42)" : "rgba(255,255,255,0.32)",
+            color: isLight ? "#485769" : "#b0bfd1",
             fontFamily: "var(--font-body)",
           }}>
             Don't have access?{" "}
             <a
               href="/request-access"
-              style={{ color: "#00AEEC", textDecoration: "none", fontWeight: 600 }}
+              style={{ color: isLight ? "#006c98" : "#00AEEC", textDecoration: "none", fontWeight: 600 }}
               onMouseEnter={e => (e.currentTarget.style.textDecoration = "underline")}
               onMouseLeave={e => (e.currentTarget.style.textDecoration = "none")}
             >

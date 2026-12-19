@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { v4 as uuidv4 } from "uuid";
-import { convert } from "../lib/conversion";
+import { validId, convert } from "../lib/conversion";
 import { db } from "@workspace/db";
 import {
   pipelineStagesTable,
@@ -65,7 +65,10 @@ router.get("/stages/:stageId/statuses", requireAuth, async (req: AuthRequest, re
 // POST /api/pipeline/stages — admin only
 router.post("/stages", requireAuth, requirePermission("pipeline", "create"), async (req: AuthRequest, res) => {
   try {
-    const { displayName, description, color, icon, sortOrder } = req.body;
+    const { displayName, description, color, icon, sortOrder } = req.body ?? {};
+    if (typeof displayName !== 'string' || !displayName.trim()) {
+      return void res.status(400).json({message: 'A display name is required.'});
+    }
     const name = displayName.toLowerCase().replace(/[^a-z0-9]+/g, "_");
     const id = uuidv4();
     const [stage] = await db
@@ -90,9 +93,14 @@ router.post("/stages", requireAuth, requirePermission("pipeline", "create"), asy
 // PATCH /api/pipeline/stages/:id — admin only
 router.patch("/stages/:id", requireAuth, requirePermission("pipeline", "update"), async (req: AuthRequest, res) => {
   try {
-    const { displayName, description, color, icon, sortOrder, isTerminal } = req.body;
+    const { displayName, description, color, icon, sortOrder, isTerminal } = req.body ?? {};
     const updates: any = { updatedAt: new Date() };
-    if (displayName !== undefined) updates.displayName = displayName;
+    if (displayName !== undefined) {
+      if (typeof displayName !== 'string' || !displayName.trim()) {
+        return void res.status(400).json({message: 'A display name is required.'});
+      }
+      updates.displayName = displayName;
+    }
     if (description !== undefined) updates.description = description;
     if (color !== undefined) updates.color = color;
     if (icon !== undefined) updates.icon = icon;
@@ -145,8 +153,15 @@ router.delete("/stages/:id", requireAuth, requirePermission("pipeline", "delete"
 // POST /api/pipeline/statuses — admin only
 router.post("/statuses", requireAuth, requirePermission("pipeline", "create"), async (req: AuthRequest, res) => {
   try {
-    const { stageId, displayName, description, color, sortOrder, isWon, isLost } = req.body;
+    const { stageId, displayName, description, color, sortOrder, isWon, isLost } = req.body ?? {};
+    if (typeof displayName !== 'string' || !displayName.trim()) {
+      return void res.status(400).json({message: 'A display name is required.'});
+    }
     const name = displayName.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+    if (!validId(stageId) || !(await db.select({id: pipelineStagesTable.id}).from(pipelineStagesTable)
+      .where(and(eq(pipelineStagesTable.id, stageId), eq(pipelineStagesTable.isActive, true))).limit(1)).length) {
+      return void res.status(400).json({message: 'Select an active stage.'});
+    }
     const [status] = await db
       .insert(pipelineStatusesTable)
       .values({
@@ -171,9 +186,14 @@ router.post("/statuses", requireAuth, requirePermission("pipeline", "create"), a
 // PATCH /api/pipeline/statuses/:id — admin only
 router.patch("/statuses/:id", requireAuth, requirePermission("pipeline", "update"), async (req: AuthRequest, res) => {
   try {
-    const { displayName, description, color, sortOrder, isWon, isLost } = req.body;
+    const { displayName, description, color, sortOrder, isWon, isLost } = req.body ?? {};
     const updates: any = { updatedAt: new Date() };
-    if (displayName !== undefined) updates.displayName = displayName;
+    if (displayName !== undefined) {
+      if (typeof displayName !== 'string' || !displayName.trim()) {
+        return void res.status(400).json({message: 'A display name is required.'});
+      }
+      updates.displayName = displayName;
+    }
     if (description !== undefined) updates.description = description;
     if (color !== undefined) updates.color = color;
     if (sortOrder !== undefined) updates.sortOrder = sortOrder;

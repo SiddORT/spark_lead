@@ -274,10 +274,11 @@ function NotesSection({ leadId }: { leadId: string }) {
           }}
         />
         <div className="notes-input-footer">
-          <div style={{ display: "flex", alignItems: "center", gap: "var(--sp-2)" }}>
+          <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", minWidth: 0, gap: "var(--sp-2)" }}>
             <CalendarClock size={13} style={{ color: "var(--text-muted)", flexShrink: 0 }} />
             <input
               type="date"
+              aria-label="Note follow-up date"
               className="field-input"
               style={{ fontSize: "var(--text-xs)", padding: "2px 6px", height: "auto", width: 140 }}
               value={followUpDate}
@@ -285,7 +286,7 @@ function NotesSection({ leadId }: { leadId: string }) {
               title={followUpDate ? formatFullDate(followUpDate) : "Follow-up date for this note"}
             />
             {followUpDate && (
-              <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", whiteSpace: "nowrap" }}>
+              <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", whiteSpace: "normal", overflowWrap: "anywhere" }}>
                 {formatFullDate(followUpDate)}
               </span>
             )}

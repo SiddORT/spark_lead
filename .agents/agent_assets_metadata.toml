@@ -161,3 +161,31 @@ mtime_ms = 1797681374332
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/8558444b-b3ab-48d2-84f6-b78b018a6438/49dbe2d5-6303-4746-8291-c6041d8dff83"
 storage_version_token = "1797681410638546"
 content_type = "application/pdf"
+
+[[outputs]]
+id = "XVIoe01lB5pciLK-T3W8V"
+uri = "file://generated-artifacts/SparkLead-Comprehensive-Final-Acceptance.pdf"
+type = "pdf"
+title = "SparkLead Comprehensive Final Acceptance"
+description = "43 pages: implementation, redacted evidence, 137 cases, data reconciliation and release gates."
+logical_id = "1a4466c0-e0aa-4646-aab2-468956316296"
+content_hash = "sha256:693d631052b0411d0dcf9f71be3f2e4b026f93a8087a6b31f956b24fc61680ec"
+size = 558631
+mtime_ms = 1797687038936
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/1a4466c0-e0aa-4646-aab2-468956316296/230a74a5-959d-4f26-9250-1a6e9f42aa68"
+storage_version_token = "1797687054393277"
+content_type = "application/pdf"
+
+[[outputs]]
+id = "FCxZgEQMQ9GTL4XUU9T-m"
+uri = "file://docs/sparklead-acceptance-ledger.csv"
+type = "table"
+title = "SparkLead test ledger"
+description = "Filterable results for PD-01 through PD-50, the access matrix and system checks."
+logical_id = "a13e8974-7efe-45c5-81a3-2d8a29fa92e2"
+content_hash = "sha256:86363445b30b495c4b9c5afa54acf441f4861db8ab6c0951dbad33a76a22f1a3"
+size = 40569
+mtime_ms = 1797687038920
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/a13e8974-7efe-45c5-81a3-2d8a29fa92e2/7cf7fc38-0119-4184-938e-549f1e16e973"
+storage_version_token = "1797687056014719"
+content_type = "text/csv"

@@ -409,7 +409,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </main>
 
       {/* Project execution has no manual creation action. */}
-      {location !== "/projects" && !mobileOpen && <PermissionCheck resource="leads" action="create">
+      {location !== "/projects" && location !== "/leads/new" && !mobileOpen && <PermissionCheck resource="leads" action="create">
         <button
           onClick={() => setFabOpen(true)}
           title="Create Lead"

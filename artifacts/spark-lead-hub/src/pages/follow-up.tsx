@@ -442,6 +442,37 @@ export function FollowUp() {
 
       {/* ── Table card ──────────────────────────────── */}
       <div className="card" style={{ padding: 0, overflow: "hidden" }}>
+        {!leadsLoading && paginatedLeads.length === 0 ? (
+          <div style={{
+            textAlign: "center", padding: "var(--space-10) var(--space-4)",
+            display: "flex", flexDirection: "column", alignItems: "center", gap: "var(--space-3)",
+          }}>
+            {emptyIcon}
+            <div style={{ fontSize: "var(--text-base)", fontWeight: 600, color: "var(--text-secondary)" }}>
+              {emptyTitle}
+            </div>
+            <div style={{ fontSize: "var(--text-sm)", color: "var(--text-muted)" }}>
+              {emptySubtitle}
+            </div>
+            {hasAnyFilter && (
+              <button
+                onClick={clearAllFilters}
+                style={{
+                  marginTop: 4,
+                  display: "inline-flex", alignItems: "center", gap: 6,
+                  padding: "8px 20px",
+                  background: "hsl(0 75% 50% / 0.07)",
+                  border: "1px solid hsl(0 75% 50% / 0.22)",
+                  borderRadius: "var(--radius-full)",
+                  color: "var(--danger)", fontSize: "var(--text-sm)", fontWeight: 500,
+                  cursor: "pointer", transition: "background 120ms ease",
+                }}
+              >
+                <X size={13} /> Clear all filters
+              </button>
+            )}
+          </div>
+        ) : (
         <div className="table-scroll-wrapper">
           <table className="data-table">
             <colgroup>
@@ -491,42 +522,6 @@ export function FollowUp() {
             <tbody>
               {leadsLoading
                 ? Array.from({ length: 6 }).map((_, i) => <TableRowSkeleton key={i} cols={8} />)
-                : paginatedLeads.length === 0
-                ? (
-                  <tr style={{ cursor: "default" }}>
-                    <td colSpan={8}>
-                      <div style={{
-                        textAlign: "center", padding: "var(--space-10) 0",
-                        display: "flex", flexDirection: "column", alignItems: "center", gap: "var(--space-3)",
-                      }}>
-                        {emptyIcon}
-                        <div style={{ fontSize: "var(--text-base)", fontWeight: 600, color: "var(--text-secondary)" }}>
-                          {emptyTitle}
-                        </div>
-                        <div style={{ fontSize: "var(--text-sm)", color: "var(--text-muted)" }}>
-                          {emptySubtitle}
-                        </div>
-                        {hasAnyFilter && (
-                          <button
-                            onClick={clearAllFilters}
-                            style={{
-                              marginTop: 4,
-                              display: "inline-flex", alignItems: "center", gap: 6,
-                              padding: "8px 20px",
-                              background: "hsl(0 75% 50% / 0.07)",
-                              border: "1px solid hsl(0 75% 50% / 0.22)",
-                              borderRadius: "var(--radius-full)",
-                              color: "var(--danger)", fontSize: "var(--text-sm)", fontWeight: 500,
-                              cursor: "pointer", transition: "background 120ms ease",
-                            }}
-                          >
-                            <X size={13} /> Clear all filters
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                )
                 : paginatedLeads.map((lead: any) => {
                     const overdueDays   = lead.activeFollowUpDate ? getOverdueDays(lead.activeFollowUpDate) : 0;
                     const leadIsOverdue = overdueDays > 0;
@@ -689,6 +684,7 @@ export function FollowUp() {
             </tbody>
           </table>
         </div>
+        )}
 
         {/* Pagination row */}
         {!leadsLoading && sortedLeads.length > 0 && (

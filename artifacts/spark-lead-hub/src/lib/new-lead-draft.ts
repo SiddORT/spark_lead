@@ -1,19 +1,25 @@
 // One draft per tab. Never restore another account's data or send the
 // storage envelope to the create endpoint.
-const key = 'slh_new_lead_draft';
+const pageKey = 'slh_new_lead_draft';
+export const drawerKey = 'slh_new_lead_drawer';
 
-export function clearLeadDraft() {
+export function clearAllLeadDrafts() {
+  clearLeadDraft();
+  clearLeadDraft(drawerKey);
+}
+
+export function clearLeadDraft(key = pageKey) {
   try { sessionStorage.removeItem(key); } catch { /* storage unavailable */ }
 }
 
-export function readLeadDraft(userId: string, defaults: Record<string, unknown>) {
+export function readLeadDraft(userId: string, defaults: Record<string, unknown>, key = pageKey) {
   if (!userId) return;
   try {
-    if (sessionStorage.getItem('slh_duplicate_lead')) return;
+    if (key === pageKey && sessionStorage.getItem('slh_duplicate_lead')) return;
     const raw = sessionStorage.getItem(key);
     if (!raw) return;
     const saved = JSON.parse(raw);
-    if (saved.userId !== userId) return clearLeadDraft();
+    if (saved.userId !== userId) return clearLeadDraft(key);
     const fields = { ...defaults };
     for (const name of Object.keys(fields)) {
       const value = saved.fields[name];
@@ -22,11 +28,11 @@ export function readLeadDraft(userId: string, defaults: Record<string, unknown>)
       } else if (typeof value === 'string') fields[name] = value;
     }
     return { fields, duplicate: saved.duplicate === true };
-  } catch { clearLeadDraft(); }
+  } catch { clearLeadDraft(key); }
 }
 
-export function saveLeadDraft(userId: string, fields: Record<string, unknown>, duplicate: boolean) {
+export function saveLeadDraft(userId: string, fields: Record<string, unknown>, duplicate: boolean, key = pageKey) {
   if (!userId) return;
   try { sessionStorage.setItem(key, JSON.stringify({ userId, fields, duplicate })); }
-  catch { clearLeadDraft(); }
+  catch { clearLeadDraft(key); }
 }

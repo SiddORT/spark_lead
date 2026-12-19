@@ -210,7 +210,8 @@ export function Projects() {
           <Search size={17} />
           <input
             aria-label="Search projects"
-            placeholder="Search projects, companies, services or people"
+            placeholder="Search projects"
+            title="Search projects, companies, services or people"
             value={search}
             onChange={(e) => type(e.target.value)}
           />

@@ -20,3 +20,9 @@ Check the Projects notification panel and drawer on a fresh authenticated direct
 **Why:** A visit to Pipeline can populate shared styles for the rest of the session and hide a Projects cold-load styling regression. A zero document overflow measurement alone did not catch the cramped layout.
 
 **How to apply:** After changing route loading, verify both the Projects page and its actual project drawer, not only the bell popover, on a fresh navigation.
+
+Treat an inactivity run as inconclusive if the hosted browser loses the tab between observations.
+
+**Why:** The observation context can disappear before the 13-minute warning. A new browser opening at sign-in does not establish that the old session expired naturally.
+
+**How to apply:** Use a persistent browser for timed UAT, recording the warning, reason, and same-tab protected redirect. Do not reduce timers to obtain evidence.

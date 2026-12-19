@@ -1,3 +1,4 @@
+import { clearLeadDraft, readLeadDraft, saveLeadDraft, drawerKey } from "@/lib/new-lead-draft";
 import { useCompanyOptions, useServiceOptions } from "@/hooks/use-master-options";
 import { useAuth } from "@/components/auth-provider";
 import { useUserMap } from "@/hooks/use-user-map";
@@ -113,9 +114,9 @@ interface CreateLeadDrawerProps {
   onClose: () => void;
 }
 
-export function CreateLeadDrawer({ open, onClose }: CreateLeadDrawerProps) {
+export function CreateLeadDrawer({ open, onClose: dismiss }: CreateLeadDrawerProps) {
   const queryClient = useQueryClient();
-  const { hasPermission } = useAuth();
+  const { hasPermission, user } = useAuth();
   const { users: whitelistedUsers } = useUserMap();
   const canAddService = hasPermission('services','create') && hasPermission('services','update') && hasPermission('services','read') && hasPermission('companies','read');
   const createLead = useCreateLead();
@@ -129,16 +130,21 @@ export function CreateLeadDrawer({ open, onClose }: CreateLeadDrawerProps) {
   const [newServiceCompanyIds, setNewServiceCompanyIds] = useState<string[]>([]);
   const [savingService, setSavingService] = useState(false);
   const [primaryHover, setPrimaryHover] = useState(false);
-  const [formData, setFormData] = useState<any>(resetForm());
-
+  const userId = user?.id ?? "";
+  const [formData, setFormData] = useState<any>(() => {
+    const defaults = resetForm();
+    return readLeadDraft(userId, defaults, drawerKey)?.fields ?? defaults;
+  });
+  const editing = useRef(false);
   const panelRef = useRef<HTMLDivElement>(null);
-
   useEffect(() => {
-    if (open) {
-      setFormData(resetForm());
-      setShowServiceModal(false);
-    }
-  }, [open]);
+    if (editing.current) saveLeadDraft(userId, formData, false, drawerKey);
+  }, [formData, userId]);
+  const onClose = () => {
+    editing.current = false;
+    clearLeadDraft(drawerKey);
+    dismiss();
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -147,7 +153,10 @@ export function CreateLeadDrawer({ open, onClose }: CreateLeadDrawerProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
-  const set = (key: string, value: any) => setFormData((f: any) => ({ ...f, [key]: value }));
+  const set = (key: string, value: any) => {
+    editing.current = true;
+    setFormData((f: any) => ({ ...f, [key]: value }));
+  };
 
   const { data: companies } = useGetServiceCompanies(formData.serviceId, {
     query: { queryKey: apiKeys.getGetServiceCompaniesQueryKey(formData.serviceId), enabled: !!formData.serviceId && hasPermission("services","read") },
