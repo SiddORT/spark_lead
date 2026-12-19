@@ -14,8 +14,8 @@ Project closure statuses are editable labels, not business triggers. Never infer
 
 **How to apply:** Preserve deliberate configuration edits and deletions. Do not seed defaults on every startup or infer visits from stage order.
 
-The final refinement brief treats independent ownership, delivery dates, project reminders and files, lifecycle rules, summaries, reverse navigation, expanded auditing, bulk conversion changes and financial automation as approval decisions, not implementation instructions.
+The later Complete Missing Project Management Functionality brief approves independent ownership, delivery dates, project reminders and files, lifecycle rules, compact summaries, reverse navigation, expanded auditing and bulk conversion safeguards in development. Financial automation remains excluded.
 
-**Why:** The user requires explicit approval before new business behaviour, and separate approval for production migration and publication. The historical dashboard is not evidence of which database serves the custom domain.
+**Why:** The user explicitly approved these enhancements, but requires clarification on unresolved permission policy and separate approval for production migration and publication. The historical dashboard is not evidence of which database serves the custom domain.
 
 **How to apply:** Check which decisions have been explicitly approved before extending project behaviour. Do not initialise or backfill a database based on the historical screenshots.

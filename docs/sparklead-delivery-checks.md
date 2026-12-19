@@ -1,0 +1,8 @@
+# SparkLead project management — development phase record
+
+## Phase 1 · 19 December 2026
+
+- Clean pre-change revision `7732d5ad2546f06959a6bb5837b7af8f19604761`. Recorded revision and one-time development archive in the private, git- and publish-excluded `generated-artifacts/private-recovery/` directory. Local Git tag creation was blocked; the revision, not a tag, is the code recovery point. Archive read through by pg_restore, 23 table data entries; no destructive restore performed. Database archive does not include object storage. Keep private and never serve it.
+- Verified the managed development connection against the command-line connection by ordered project ID fingerprint and checked the complete development baseline against `docs/sparklead-dev-baseline.txt`: exact match. 25 leads, 5 links, 1 progress event, 5 project stages, 23 statuses, 102 permission records. Four Project Initiated, one Scope Finalisation. No migration or production activity.
+- Workspace type checking passed. Three isolated pipeline/default tests passed (shape and ordering, custom pipeline preservation, repeat initialization, history, rename and removal).
+- Conversion captures sales owner and handler separately from the immutable snapshot for row visibility. These are not delivery assignments. Existing manager read/update grants are record-scoped, project pipeline grants denied; members have neither. Role permissions support new actions and deny missing grants. Preserve existing scope separately from unassigned delivery fields. Resolve assignment and new-operation defaults before changing effective permissions.
