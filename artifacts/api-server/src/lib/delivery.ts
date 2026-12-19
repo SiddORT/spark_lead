@@ -45,7 +45,7 @@ export async function rights(user: JwtPayload) {
 export async function readers(tx: Tx | typeof db) {
   return (
     await tx.execute<{ id: string; name: string }>(
-      sql`select distinct u.id,coalesce(nullif(u.display_name,''),u.email) name from users u join whitelisted_users w on w.email=u.email and w.status='active' join user_roles r on r.user_id=u.id where r.role='admin' or exists (select from role_permissions where role_name=r.role and resource='projects' and action='read' and allowed) order by name`,
+      sql`select distinct u.id,coalesce(nullif(trim(u.display_name),''),'User ' || left(u.id::text,8)) name from users u join whitelisted_users w on w.email=u.email and w.status='active' join user_roles r on r.user_id=u.id where r.role='admin' or exists (select from role_permissions where role_name=r.role and resource='projects' and action='read' and allowed) order by name`,
     )
   ).rows;
 }

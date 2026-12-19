@@ -1,11 +1,14 @@
+import { useCompanyOptions, useServiceOptions } from "@/hooks/use-master-options";
+import { useUserMap } from "@/hooks/use-user-map";
+import { failureMessage } from "@/lib/feedback";
 import * as apiKeys from "@workspace/api-client-react";
 import { useAuth } from "@/components/auth-provider";
 import { clearLeadDraft, readLeadDraft, saveLeadDraft } from "@/lib/new-lead-draft";
 import { useState, useEffect, useRef } from "react";
 import {
-  useCreateLead, useGetServices, useGetServiceCompanies,
-  useGetTeamMembers, useCreateService, useLinkServiceCompanies,
-  useGetCompanies, getGetLeadsQueryKey,
+  useCreateLead, useGetServiceCompanies,
+  useCreateService, useLinkServiceCompanies,
+  getGetLeadsQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
@@ -93,13 +96,14 @@ function StyledTextarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>
 export function NewLead() {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
+  const { hasPermission } = useAuth();
+  const { users: whitelistedUsers } = useUserMap();
+  const canAddService = hasPermission('services','create') && hasPermission('services','update') && hasPermission('services','read') && hasPermission('companies','read');
   const createLead = useCreateLead();
   const createService = useCreateService();
   const linkServiceCompanies = useLinkServiceCompanies();
-  const { data: teamMembers = [] } = useGetTeamMembers();
-  const whitelistedUsers = (teamMembers as any[]).filter((m: any) => m.whitelistStatus === "active");
-  const { data: services = [] } = useGetServices();
-  const { data: allCompanies = [] } = useGetCompanies();
+  const services = useServiceOptions();
+  const allCompanies = useCompanyOptions();
   const [primaryHover, setPrimaryHover] = useState(false);
 
   // "Add New Service" modal state
@@ -144,7 +148,7 @@ export function NewLead() {
       setShowServiceModal(false);
       toast.success(`Service "${trimmed}" created and selected`);
     } catch (err: any) {
-      toast.error(err?.message || "Failed to create service");
+      toast.error(failureMessage(err,"create and link a service"));
     } finally {
       setSavingService(false);
     }
@@ -216,7 +220,7 @@ export function NewLead() {
   }, []);
 
   const { data: companies } = useGetServiceCompanies(formData.serviceId, {
-    query: { queryKey: apiKeys.getGetServiceCompaniesQueryKey(formData.serviceId), enabled: !!formData.serviceId },
+    query: { queryKey: apiKeys.getGetServiceCompaniesQueryKey(formData.serviceId), enabled: !!formData.serviceId && hasPermission("services","read") },
   });
 
   const set = (key: string, value: any) => {
@@ -233,7 +237,7 @@ export function NewLead() {
         toast.success("Lead created successfully");
         discard();
       },
-      onError: (err: any) => toast.error(err.message || "Failed to create lead"),
+      onError: (err: any) => toast.error(failureMessage(err, "create a lead")),
     });
   };
 
@@ -428,7 +432,7 @@ export function NewLead() {
                     searchable
                   />
                 </div>
-                <button
+                {canAddService && <button
                   type="button"
                   title="Add new service"
                   onClick={() => { setNewServiceName(""); setNewServiceCompanyIds([]); setShowServiceModal(true); }}
@@ -447,7 +451,7 @@ export function NewLead() {
                   onMouseLeave={e => { e.currentTarget.style.background = "hsl(196 100% 46% / 0.08)"; e.currentTarget.style.borderColor = "hsl(196 100% 46% / 0.3)"; }}
                 >
                   + Add
-                </button>
+                </button>}
               </div>
             </div>
 
@@ -460,7 +464,7 @@ export function NewLead() {
                   onChange={val => set("leadOwner", val)}
                   placeholder="Unassigned"
                   options={whitelistedUsers
-                    .map((u: any) => ({ value: u.id, label: u.displayName || u.email }))}
+                    .map((u: any) => ({ value: u.id, label: u.displayName }))}
                   searchable
                 />
               </div>
@@ -471,7 +475,7 @@ export function NewLead() {
                   onChange={val => set("dealHandler", val)}
                   placeholder="Unassigned"
                   options={whitelistedUsers
-                    .map((u: any) => ({ value: u.id, label: u.displayName || u.email }))}
+                    .map((u: any) => ({ value: u.id, label: u.displayName }))}
                   searchable
                 />
               </div>
@@ -603,7 +607,7 @@ export function NewLead() {
       </div>
 
       {/* ── Add New Service Modal ── */}
-      {showServiceModal && (
+      {canAddService && showServiceModal && (
         <div
           onClick={(e) => { if (e.target === e.currentTarget) setShowServiceModal(false); }}
           style={{

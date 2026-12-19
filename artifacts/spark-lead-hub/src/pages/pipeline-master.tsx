@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   usePipelineStages, useCreateStage, useUpdateStage, useDeleteStage,
   useCreateStatus, useUpdateStatus, useDeleteStatus,
@@ -37,7 +37,7 @@ function StageForm({
   initial, onSave, onCancel,
 }: {
   initial?: Partial<PipelineStage>;
-  onSave: (data: any) => void;
+  onSave: (data: any) => Promise<void>;
   onCancel: () => void;
 }) {
   const [displayName, setDisplayName] = useState(initial?.displayName || "");
@@ -63,7 +63,7 @@ function StageForm({
         <button onClick={onCancel} style={{ padding: "6px 14px", background: "transparent", border: "1px solid var(--border-default)", borderRadius: "var(--radius-md)", color: "var(--text-secondary)", fontSize: "var(--text-sm)", cursor: "pointer" }}>
           Cancel
         </button>
-        <button onClick={() => displayName.trim() && onSave({ displayName: displayName.trim(), description: description.trim() || null, color })}
+        <button onClick={() => displayName.trim() && onSave({ displayName: displayName.trim(), description: description.trim() || null, color }).catch(err => toast.error(err.message))}
           style={{ padding: "6px 14px", background: "var(--teal)", color: "hsl(222 22% 6%)", border: "none", borderRadius: "var(--radius-md)", fontSize: "var(--text-sm)", fontWeight: 700, cursor: "pointer" }}>
           <Check size={13} style={{ display: "inline", marginRight: 4 }} />Save
         </button>
@@ -78,7 +78,7 @@ function StatusForm({
 }: {
   stageId: string;
   initial?: Partial<PipelineStatus>;
-  onSave: (data: any) => void;
+  onSave: (data: any) => Promise<void>;
   onCancel: () => void;
 }) {
   const [displayName, setDisplayName] = useState(initial?.displayName || "");
@@ -106,7 +106,7 @@ function StatusForm({
         </label>
         <div style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
           <button onClick={onCancel} style={{ padding: "4px 10px", background: "transparent", border: "1px solid var(--border-default)", borderRadius: "var(--radius-sm)", color: "var(--text-secondary)", fontSize: "var(--text-xs)", cursor: "pointer" }}>Cancel</button>
-          <button onClick={() => displayName.trim() && onSave({ stageId, displayName: displayName.trim(), color, isWon, isLost })}
+          <button onClick={() => displayName.trim() && onSave({ stageId, displayName: displayName.trim(), color, isWon, isLost }).catch(err => toast.error(err.message))}
             style={{ padding: "4px 10px", background: "var(--teal)", color: "hsl(222 22% 6%)", border: "none", borderRadius: "var(--radius-sm)", fontSize: "var(--text-xs)", fontWeight: 700, cursor: "pointer" }}>
             Save
           </button>
@@ -125,7 +125,7 @@ export function PipelineMaster(){
  return active?<ProjectPipeline tabs={tabs}/>:<LeadPipeline tabs={tabs}/>;
 }
 function LeadPipeline({tabs}:{tabs:React.ReactNode}) {
-  const { data: stages = [], isLoading } = usePipelineStages();
+  const { data: stages = [], isLoading, error, refetch } = usePipelineStages();
   const createStage = useCreateStage();
   const updateStage = useUpdateStage();
   const deleteStage = useDeleteStage();
@@ -140,6 +140,16 @@ function LeadPipeline({tabs}:{tabs:React.ReactNode}) {
   const [editingStatusId, setEditingStatusId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<{ type: "stage" | "status"; id: string } | null>(null);
 
+  const { hasPermission } = useAuth();
+  const create = hasPermission('pipeline','create');
+  const edit = hasPermission('pipeline','update');
+  const remove = hasPermission('pipeline','delete');
+  useEffect(() => {
+    if (!create) { setAddingStage(false); setAddingStatusForStage(null); }
+    if (!edit) { setEditingStageId(null); setEditingStatusId(null); }
+    if (!remove) setConfirmDelete(null);
+  }, [create, edit, remove]);
+
   const toggleExpand = (id: string) => setExpandedStages(prev => {
     const next = new Set(prev);
     if (next.has(id)) next.delete(id); else next.add(id);
@@ -148,6 +158,10 @@ function LeadPipeline({tabs}:{tabs:React.ReactNode}) {
 
   const activeStages = stages.filter(s => s.isActive).sort((a, b) => a.sortOrder - b.sortOrder);
 
+  if (error) return <div className="page" role="alert">
+    <p>{error.message}</p>
+    <button className="btn btn-secondary" onClick={() => refetch()}>Retry</button>
+  </div>;
   if (isLoading) {
     return (
       <div className="page">
@@ -174,18 +188,18 @@ function LeadPipeline({tabs}:{tabs:React.ReactNode}) {
           </h1>
           <p className="page-subtitle">Manage stages and statuses in your sales pipeline</p>
         </div>
-        <button
+        {create && <button
           onClick={() => setAddingStage(true)}
           className="btn btn-primary"
           style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}
         >
           <Plus size={15} /> Add Stage
-        </button>
+        </button>}
       </div>
 
       {tabs}
       {/* Add Stage Form */}
-      {addingStage && (
+      {create && addingStage && (
         <div style={{ marginBottom: "var(--space-4)" }}>
           <StageForm
             onSave={async (data) => {
@@ -239,27 +253,27 @@ function LeadPipeline({tabs}:{tabs:React.ReactNode}) {
                 <div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
                   {activeStatuses.length} status{activeStatuses.length !== 1 ? "es" : ""}
                 </div>
-                <div style={{ display: "flex", gap: "var(--space-2)" }}>
-                  <button
+                {(edit || remove) && <div style={{ display: "flex", gap: "var(--space-2)" }}>
+                  {edit && <button
                     onClick={() => setEditingStageId(stage.id)}
                     className="btn btn-ghost btn-icon"
                     title="Edit stage"
                   >
                     <Edit2 size={14} />
-                  </button>
-                  <button
+                  </button>}
+                  {remove && <button
                     onClick={() => setConfirmDelete({ type: "stage", id: stage.id })}
                     className="btn btn-ghost btn-icon"
                     style={{ color: "var(--danger)" }}
                     title="Delete stage"
                   >
                     <Trash2 size={14} />
-                  </button>
-                </div>
+                  </button>}
+                </div>}
               </div>
 
               {/* Edit stage form */}
-              {editingStageId === stage.id && (
+              {edit && editingStageId === stage.id && (
                 <div style={{ padding: "0 var(--space-5) var(--space-4)" }}>
                   <StageForm
                     initial={stage}
@@ -278,12 +292,12 @@ function LeadPipeline({tabs}:{tabs:React.ReactNode}) {
                 <div style={{ padding: "0 var(--space-5) var(--space-4)", borderTop: "1px solid var(--border-subtle)" }}>
                   {activeStatuses.length === 0 && !addingStatusForStage && (
                     <div style={{ padding: "var(--space-3) 0", fontSize: "var(--text-xs)", color: "var(--text-muted)", textAlign: "center" }}>
-                      No statuses yet — add one below
+                      No statuses yet
                     </div>
                   )}
                   {activeStatuses.map((status) => (
                     <div key={status.id}>
-                      {editingStatusId === status.id ? (
+                      {edit && editingStatusId === status.id ? (
                         <StatusForm
                           stageId={stage.id}
                           initial={status}
@@ -314,18 +328,18 @@ function LeadPipeline({tabs}:{tabs:React.ReactNode}) {
                               Lost
                             </span>
                           )}
-                          <button onClick={() => setEditingStatusId(status.id)} className="btn btn-ghost btn-icon" title="Edit">
+                          {edit && <button onClick={() => setEditingStatusId(status.id)} className="btn btn-ghost btn-icon" title="Edit status">
                             <Edit2 size={13} />
-                          </button>
-                          <button onClick={() => setConfirmDelete({ type: "status", id: status.id })} className="btn btn-ghost btn-icon" style={{ color: "var(--danger)" }} title="Delete">
+                          </button>}
+                          {remove && <button onClick={() => setConfirmDelete({ type: "status", id: status.id })} className="btn btn-ghost btn-icon" style={{ color: "var(--danger)" }} title="Delete status">
                             <Trash2 size={13} />
-                          </button>
+                          </button>}
                         </div>
                       )}
                     </div>
                   ))}
 
-                  {addingStatusForStage === stage.id ? (
+                  {create && (addingStatusForStage === stage.id ? (
                     <StatusForm
                       stageId={stage.id}
                       onSave={async (data) => {
@@ -347,7 +361,7 @@ function LeadPipeline({tabs}:{tabs:React.ReactNode}) {
                     >
                       <Plus size={13} /> Add Status
                     </button>
-                  )}
+                  ))}
                 </div>
               )}
             </div>
@@ -362,13 +376,13 @@ function LeadPipeline({tabs}:{tabs:React.ReactNode}) {
           }}>
             <GitBranch size={32} style={{ opacity: 0.3, marginBottom: 12 }} />
             <div style={{ fontWeight: 600, marginBottom: 4 }}>No pipeline stages configured</div>
-            <div style={{ fontSize: "var(--text-xs)" }}>Click "Add Stage" to get started</div>
+            <div style={{ fontSize: "var(--text-xs)" }}>{create ? 'Click "Add Stage" to get started' : "No stages available"}</div>
           </div>
         )}
       </div>
 
       {/* Confirm Delete Dialog */}
-      {confirmDelete && (
+      {remove && confirmDelete && (
         <div style={{
           position: "fixed", inset: 0, zIndex: 1000,
           background: "hsl(222 22% 3% / 0.7)",
@@ -386,7 +400,7 @@ function LeadPipeline({tabs}:{tabs:React.ReactNode}) {
               Confirm Delete
             </h3>
             <p style={{ margin: "0 0 var(--space-6)", color: "var(--text-secondary)", fontSize: "var(--text-sm)" }}>
-              This will permanently remove this {confirmDelete.type}. Leads currently in use cannot have their {confirmDelete.type} deleted.
+              Remove this {confirmDelete.type} from the pipeline? You cannot remove it while leads still use it.
             </p>
             <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--space-3)" }}>
               <button onClick={() => setConfirmDelete(null)} className="btn btn-secondary">Cancel</button>

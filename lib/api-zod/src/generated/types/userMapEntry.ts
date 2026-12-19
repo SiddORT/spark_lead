@@ -9,6 +9,4 @@
 export interface UserMapEntry {
   id: string;
   displayName: string;
-  email: string;
-  role: string;
 }

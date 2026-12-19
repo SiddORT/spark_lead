@@ -1,3 +1,4 @@
+import { failureMessage } from "@/lib/feedback";
 import { Timer } from "lucide-react";
 import * as apiKeys from "@workspace/api-client-react";
 import { useState, useMemo, useEffect } from "react";
@@ -40,7 +41,7 @@ export function Team() {
   const isAdmin = user?.role === "admin";
   const queryClient = useQueryClient();
 
-  const { data: members = [] } = useGetTeamMembers();
+  const { data: members = [], isLoading, error, refetch } = useGetTeamMembers();
   const { data: pendingRequests = [] } = useGetAccessRequests({ status: "pending" }, { query: { queryKey: apiKeys.getGetAccessRequestsQueryKey({ status: "pending" }), enabled: isAdmin } });
 
   const updateMember = useUpdateTeamMember();
@@ -87,7 +88,7 @@ export function Team() {
     inviteUser.mutate({ data: inviteData as any }, {
       onSuccess: (res: any) => {
         setInviteOpen(false);
-        queryClient.invalidateQueries({ queryKey: ["/api/team/members"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/team/members"] }); queryClient.invalidateQueries({ queryKey: apiKeys.getGetUsersMapQueryKey() });
         if (res?.setPasswordUrl) {
           setPendingLink({ url: res.setPasswordUrl, email: emailBeingInvited, emailSent: !!res.emailSent });
         } else {
@@ -95,28 +96,30 @@ export function Team() {
         }
         setInviteData({ email: "", role: "deal_handler" });
       },
-      onError: (err: any) => toast.error(err.message),
+      onError: (err: any) => toast.error(failureMessage(err, "manage this account")),
     });
   };
 
   const handleRoleChange = (id: string, role: string) => {
     updateMember.mutate({ id, data: { role: role as any } }, {
-      onSuccess: () => { toast.success("Role updated"); queryClient.invalidateQueries({ queryKey: ["/api/team/members"] }); },
+      onError: e => toast.error(failureMessage(e,"change this role")),
+      onSuccess: () => { toast.success("Role updated"); queryClient.invalidateQueries({ queryKey: ["/api/team/members"] }); queryClient.invalidateQueries({ queryKey: apiKeys.getGetUsersMapQueryKey() }); },
     });
   };
 
   const handleStatusToggle = (id: string, currentStatus: string) => {
     const newStatus = currentStatus === "active" ? "disabled" : "active";
     updateMember.mutate({ id, data: { status: newStatus as any } }, {
-      onSuccess: () => { toast.success(`User ${newStatus}`); queryClient.invalidateQueries({ queryKey: ["/api/team/members"] }); },
+      onError: e => toast.error(failureMessage(e,"change this account status")),
+      onSuccess: () => { toast.success(`User ${newStatus}`); queryClient.invalidateQueries({ queryKey: ["/api/team/members"] }); queryClient.invalidateQueries({ queryKey: apiKeys.getGetUsersMapQueryKey() }); },
     });
   };
 
   const handleDelete = (id: string) => {
     if (confirm("Permanently delete user? This cannot be undone.")) {
       deleteMember.mutate({ id }, {
-        onSuccess: () => { toast.success("User deleted"); queryClient.invalidateQueries({ queryKey: ["/api/team/members"] }); },
-        onError: (err: any) => toast.error(err.message),
+        onSuccess: () => { toast.success("User deleted"); queryClient.invalidateQueries({ queryKey: ["/api/team/members"] }); queryClient.invalidateQueries({ queryKey: apiKeys.getGetUsersMapQueryKey() }); },
+        onError: (err: any) => toast.error(failureMessage(err, "manage this account")),
       });
     }
   };
@@ -163,9 +166,10 @@ export function Team() {
   const handleRequestAction = (id: string, action: "approve" | "reject", userEmail?: string) => {
     const mutation = action === "approve" ? approveRequest : rejectRequest;
     mutation.mutate({ id }, {
+      onError: e => toast.error(failureMessage(e,"review access requests")),
       onSuccess: (res: any) => {
         queryClient.invalidateQueries({ queryKey: ["/api/access-requests"] });
-        queryClient.invalidateQueries({ queryKey: ["/api/team/members"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/team/members"] }); queryClient.invalidateQueries({ queryKey: apiKeys.getGetUsersMapQueryKey() });
         if (action === "approve" && res?.setPasswordUrl) {
           setPendingLink({ url: res.setPasswordUrl, email: userEmail || "", emailSent: !!res.emailSent });
         } else {
@@ -174,6 +178,12 @@ export function Team() {
       },
     });
   };
+
+  if (isLoading) return <div className="page" role="status">Loading team members…</div>;
+  if (error) return <div className="page" role="alert">
+    <p>{failureMessage(error, "view team members")}</p>
+    <button className="btn btn-secondary" onClick={() => refetch()}>Retry</button>
+  </div>;
 
   return (
     <div className="page">
@@ -186,16 +196,16 @@ export function Team() {
           <p className="page-subtitle">Manage users, roles and access requests</p>
         </div>
         <div className="page-actions">
-          <PermissionCheck resource="team" action="create">
+          {isAdmin && <PermissionCheck resource="team" action="create">
             <button className="btn btn-primary" onClick={() => setInviteOpen(true)}>
               <PlusCircle size={15} /> Invite User
             </button>
-          </PermissionCheck>
+          </PermissionCheck>}
         </div>
       </div>
 
       {/* Stat cards */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "var(--space-4)", marginBottom: "var(--space-6)" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(155px, 100%), 1fr))", gap: "var(--space-4)", marginBottom: "var(--space-6)" }}>
         <TeamStatCard label="Total Members" value={members.length} icon={<Users size={16} />} iconClass="stat-icon-teal" />
         <TeamStatCard label="Admins" value={members.filter(m => m.role === "admin").length} icon={<ShieldCheck size={16} />} iconClass="stat-icon-purple" />
         <TeamStatCard label="Managers" value={members.filter(m => m.role === "manager").length} icon={<UserCheck size={16} />} iconClass="stat-icon-success" />
@@ -355,7 +365,7 @@ export function Team() {
                       <div className="empty-state-icon"><Users size={20} /></div>
                       <div className="empty-state-title">No members found</div>
                       <div className="empty-state-desc">
-                        {hasFilters ? "No members match your filters." : "Invite team members to get started."}
+                        {hasFilters ? "No members match your filters." : isAdmin ? "Invite team members to get started." : "No members found."}
                       </div>
                       {hasFilters && (
                         <button className="btn btn-secondary btn-sm" style={{ marginTop: "var(--space-3)" }} onClick={() => { setSearchRaw(""); setRoleFilter(""); }}>
@@ -438,7 +448,7 @@ export function Team() {
       )}
 
       {/* Invite modal */}
-      <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
+      <Dialog open={isAdmin && inviteOpen} onOpenChange={setInviteOpen}>
         <div className="modal-head">
           <div className="modal-head-left">
             <div className="modal-head-icon teal"><Users size={16} /></div>
@@ -483,7 +493,7 @@ export function Team() {
       </Dialog>
 
       {/* Set-password link dialog */}
-      <Dialog open={!!pendingLink} onOpenChange={() => setPendingLink(null)}>
+      <Dialog open={isAdmin && !!pendingLink} onOpenChange={() => setPendingLink(null)}>
         <div className="modal-head">
           <div className="modal-head-left">
             <div className={`modal-head-icon ${pendingLink?.emailSent ? "success" : "warning"}`}>

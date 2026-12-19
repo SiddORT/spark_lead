@@ -1,3 +1,4 @@
+import { failureMessage, responseMessage } from "@/lib/feedback";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../auth-provider";
 export type Person = { id: string; name: string };
@@ -16,10 +17,10 @@ export function useDelivery() {
           : "application/json",
       },
       body: binary ? body : JSON.stringify(body),
-    });
+    }).catch(error => { throw Error(failureMessage(error)); });
     const json = await res.json().catch(() => null);
     if (!res.ok || !json)
-      throw Error(json?.message || "Could not complete the request.");
+      throw Error(responseMessage(res.status, json, "access or change this project"));
     return json;
   }
   const refresh = () =>

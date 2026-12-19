@@ -1812,15 +1812,9 @@ components:
           type: string
         displayName:
           type: string
-        email:
-          type: string
-        role:
-          type: string
       required:
         - id
         - displayName
-        - email
-        - role
 
     RolePermission:
       type: object

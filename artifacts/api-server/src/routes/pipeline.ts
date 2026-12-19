@@ -128,7 +128,7 @@ router.delete("/stages/:id", requireAuth, requirePermission("pipeline", "delete"
     const count = countResult[0]?.count ?? 0;
     if (count > 0) {
       return void res.status(400).json({
-        error: `Cannot delete — ${count} lead(s) are currently in this stage`,
+        error: "This stage cannot be deleted because it is in use by existing leads.",
       });
     }
     await db
@@ -211,7 +211,7 @@ router.delete("/statuses/:id", requireAuth, requirePermission("pipeline", "delet
     const count = countResult[0]?.count ?? 0;
     if (count > 0) {
       return void res.status(400).json({
-        error: `Cannot delete — ${count} lead(s) have this status`,
+        error: "This status cannot be deleted because it is in use by existing leads.",
       });
     }
     await db

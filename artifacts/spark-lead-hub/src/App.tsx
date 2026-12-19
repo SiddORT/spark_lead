@@ -172,10 +172,10 @@ function Router() {
         <ProtectedLayout><Dashboard /></ProtectedLayout>
       </Route>
       <Route path="/kanban">
-        <ProtectedLayout><KanbanBoard /></ProtectedLayout>
+        <ProtectedLayout><PermissionRoute resource="leads" action="read"><KanbanBoard /></PermissionRoute></ProtectedLayout>
       </Route>
       <Route path="/follow-up">
-        <ProtectedLayout><FollowUp /></ProtectedLayout>
+        <ProtectedLayout><PermissionRoute resource="leads" action="read"><FollowUp /></PermissionRoute></ProtectedLayout>
       </Route>
 
       {/* ── Permission-guarded pages ── */}

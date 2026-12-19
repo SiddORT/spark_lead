@@ -1292,8 +1292,6 @@ export const InviteUserBody = zod.object({
 export const GetUsersMapResponseItem = zod.object({
   id: zod.string(),
   displayName: zod.string(),
-  email: zod.string(),
-  role: zod.string(),
 });
 export const GetUsersMapResponse = zod.array(GetUsersMapResponseItem);
 

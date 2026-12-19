@@ -147,3 +147,17 @@ mtime_ms = 1797670665819
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/dd0d2d3b-62f0-4b01-8356-609831aba83d/b0822b70-7a41-401d-898c-22069e1af76d"
 storage_version_token = "1797670696370267"
 content_type = "text/html"
+
+[[outputs]]
+id = "aGFBmSAOqw-2MZrkSTGCo"
+uri = "file://generated-artifacts/SparkLead-Targeted-Acceptance.pdf"
+type = "pdf"
+title = "SparkLead — Targeted acceptance review"
+description = "16-page consolidated PDF with authenticated screenshots, role and API results, reporting reconciliation, data integrity and outstanding decisions."
+logical_id = "8558444b-b3ab-48d2-84f6-b78b018a6438"
+content_hash = "sha256:da90752eba99488c871b244b60d7137b9dee5c73073066df7a74cc3e8fdd9687"
+size = 651568
+mtime_ms = 1797674564129
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/8558444b-b3ab-48d2-84f6-b78b018a6438/a484f6d5-7130-409d-a612-38b2ca1b07e0"
+storage_version_token = "1797674622913714"
+content_type = "application/pdf"

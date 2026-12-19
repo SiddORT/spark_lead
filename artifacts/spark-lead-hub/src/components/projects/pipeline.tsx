@@ -1,3 +1,4 @@
+import { failureMessage } from "@/lib/feedback";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -53,7 +54,7 @@ export function ProjectPipeline({ tabs }: { tabs: React.ReactNode }) {
           toast.success("Project pipeline updated");
         },
         onError: (e: any) =>
-          toast.error(e.data?.message || "Unable to save configuration"),
+          toast.error(failureMessage(e, "change the project pipeline")),
       },
     );
   }
@@ -109,7 +110,7 @@ export function ProjectPipeline({ tabs }: { tabs: React.ReactNode }) {
         )}
       </div>
       {tabs}
-      {draft && (
+      {can && draft && (
         <form
           className="pj-box pj-stack"
           onSubmit={(e) => {

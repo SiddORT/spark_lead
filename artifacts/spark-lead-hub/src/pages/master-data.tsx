@@ -1,3 +1,5 @@
+import { useCompanyOptions } from "@/hooks/use-master-options";
+import { failureMessage } from "@/lib/feedback";
 import { useState, useMemo, useEffect } from "react";
 import {
   useGetCompanies, useCreateCompany, useUpdateCompany, useDeleteCompany,
@@ -9,12 +11,15 @@ import { TablePagination } from "@/components/table-pagination";
 import { useDebounce } from "@/hooks/use-debounce";
 import { format } from "date-fns";
 import { PlusCircle, Pencil, Trash2, Link as LinkIcon, Building2, Briefcase, Search, X } from "lucide-react";
-import { PermissionCheck } from "@/components/auth-provider";
+import { PermissionCheck, useAuth } from "@/components/auth-provider";
 import { toast } from "sonner";
 
 const PAGE_SIZE = 10;
 
 export function Companies() {
+  const { hasPermission } = useAuth();
+  const editable = hasPermission('companies','update');
+  const actions = editable || hasPermission('companies','delete');
   const { data: companies = [] } = useGetCompanies();
   const createMutation = useCreateCompany();
   const updateMutation = useUpdateCompany();
@@ -59,14 +64,14 @@ export function Companies() {
       toast.success(`Company ${editingId ? "updated" : "created"}`);
       queryClient.invalidateQueries({ queryKey: ["/api/companies"] });
       setIsOpen(false);
-    }).catch(err => toast.error(err.message));
+    }).catch(err => toast.error(failureMessage(err)));
   };
 
   const handleDelete = (id: string) => {
     if (confirm("Are you sure? This action cannot be undone.")) {
       deleteMutation.mutate({ id }, {
         onSuccess: () => { toast.success("Company deleted"); queryClient.invalidateQueries({ queryKey: ["/api/companies"] }); },
-        onError: (err: any) => toast.error(err.message),
+        onError: (err: any) => toast.error(failureMessage(err)),
       });
     }
   };
@@ -116,7 +121,7 @@ export function Companies() {
               <th>Industry</th>
               <th>Linked Services</th>
               <th>Created</th>
-              <th style={{ width: 100 }}>Actions</th>
+              {actions && <th style={{ width: 100 }}>Actions</th>}
             </tr>
           </thead>
           <tbody>
@@ -135,7 +140,7 @@ export function Companies() {
                 <td style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", whiteSpace: "nowrap" }}>
                   {format(new Date(c.createdAt), "MMM d, yyyy")}
                 </td>
-                <td>
+                {actions && <td>
                   <div style={{ display: "flex", gap: "var(--space-2)" }}>
                     <PermissionCheck resource="companies" action="update">
                       <button className="btn btn-ghost btn-icon" onClick={() => handleOpen(c)} title="Edit"><Pencil size={14} /></button>
@@ -144,12 +149,12 @@ export function Companies() {
                       <button className="btn btn-ghost btn-icon" style={{ color: "var(--danger)" }} onClick={() => handleDelete(c.id)} title="Delete"><Trash2 size={14} /></button>
                     </PermissionCheck>
                   </div>
-                </td>
+                </td>}
               </tr>
             ))}
             {paginated.length === 0 && (
               <tr style={{ cursor: "default" }}>
-                <td colSpan={5}>
+                <td colSpan={actions ? 5 : 4}>
                   <div className="empty-state">
                     <div className="empty-state-icon"><Building2 size={20} /></div>
                     <div className="empty-state-title">{search ? "No companies found" : "No companies yet"}</div>
@@ -178,7 +183,7 @@ export function Companies() {
         />
       </div>
 
-      <Dialog open={isOpen} onOpenChange={setIsOpen}>
+      <Dialog open={isOpen && (editingId ? editable : hasPermission('companies', 'create'))} onOpenChange={setIsOpen}>
         <div className="modal-head">
           <div className="modal-head-left">
             <div className="modal-head-icon teal"><Building2 size={16} /></div>
@@ -217,8 +222,11 @@ export function Companies() {
 }
 
 export function Services() {
+  const { hasPermission } = useAuth();
+  const editable = hasPermission('services','update');
+  const actions = editable || hasPermission('services','delete');
   const { data: services = [] } = useGetServices();
-  const { data: allCompanies = [] } = useGetCompanies();
+  const allCompanies = useCompanyOptions();
   const createMutation = useCreateService();
   const updateMutation = useUpdateService();
   const deleteMutation = useDeleteService();
@@ -266,14 +274,14 @@ export function Services() {
       toast.success(`Service ${editingId ? "updated" : "created"}`);
       queryClient.invalidateQueries({ queryKey: ["/api/services"] });
       setIsOpen(false);
-    }).catch(err => toast.error(err.message));
+    }).catch(err => toast.error(failureMessage(err)));
   };
 
   const handleDelete = (id: string) => {
     if (confirm("Are you sure?")) {
       deleteMutation.mutate({ id }, {
         onSuccess: () => { toast.success("Service deleted"); queryClient.invalidateQueries({ queryKey: ["/api/services"] }); },
-        onError: (err: any) => toast.error(err.message),
+        onError: (err: any) => toast.error(failureMessage(err)),
       });
     }
   };
@@ -287,6 +295,7 @@ export function Services() {
   const handleLinkSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     linkMutation.mutate({ id: linkingService.id, data: { companyIds: selectedCompanies } }, {
+      onError: e => toast.error(failureMessage(e, "link companies")),
       onSuccess: () => { toast.success("Companies linked"); queryClient.invalidateQueries({ queryKey: ["/api/services"] }); setLinkOpen(false); },
     });
   };
@@ -330,7 +339,7 @@ export function Services() {
               <th>Service Name</th>
               <th>Category</th>
               <th>Linked Companies</th>
-              <th style={{ width: 150 }}>Actions</th>
+              {actions && <th style={{ width: 150 }}>Actions</th>}
             </tr>
           </thead>
           <tbody>
@@ -346,10 +355,10 @@ export function Services() {
                     {!s.companies?.length && <span style={{ color: "var(--text-muted)", fontSize: "var(--text-xs)" }}>None linked</span>}
                   </div>
                 </td>
-                <td>
+                {actions && <td>
                   <div style={{ display: "flex", gap: "var(--space-2)" }}>
                     <PermissionCheck resource="services" action="update">
-                      <button className="btn btn-ghost btn-icon" style={{ color: "var(--teal)" }} onClick={() => openLinkDialog(s)} title="Link companies"><LinkIcon size={14} /></button>
+                      {hasPermission('companies','read') && <button className="btn btn-ghost btn-icon" style={{ color: "var(--teal)" }} onClick={() => openLinkDialog(s)} title="Link companies"><LinkIcon size={14} /></button>}
                     </PermissionCheck>
                     <PermissionCheck resource="services" action="update">
                       <button className="btn btn-ghost btn-icon" onClick={() => handleOpen(s)} title="Edit"><Pencil size={14} /></button>
@@ -358,12 +367,12 @@ export function Services() {
                       <button className="btn btn-ghost btn-icon" style={{ color: "var(--danger)" }} onClick={() => handleDelete(s.id)} title="Delete"><Trash2 size={14} /></button>
                     </PermissionCheck>
                   </div>
-                </td>
+                </td>}
               </tr>
             ))}
             {paginated.length === 0 && (
               <tr style={{ cursor: "default" }}>
-                <td colSpan={4}>
+                <td colSpan={actions ? 4 : 3}>
                   <div className="empty-state">
                     <div className="empty-state-icon"><Briefcase size={20} /></div>
                     <div className="empty-state-title">{search ? "No services found" : "No services yet"}</div>
@@ -393,7 +402,7 @@ export function Services() {
       </div>
 
       {/* Service Form Dialog */}
-      <Dialog open={isOpen} onOpenChange={setIsOpen}>
+      <Dialog open={isOpen && (editingId ? editable : hasPermission('services', 'create'))} onOpenChange={setIsOpen}>
         <div className="modal-head">
           <div className="modal-head-left">
             <div className="modal-head-icon purple"><Briefcase size={16} /></div>
@@ -429,7 +438,7 @@ export function Services() {
       </Dialog>
 
       {/* Link Companies Dialog */}
-      <Dialog open={linkOpen} onOpenChange={setLinkOpen}>
+      <Dialog open={linkOpen && editable && hasPermission("companies","read")} onOpenChange={setLinkOpen}>
         <div className="modal-head">
           <div className="modal-head-left">
             <div className="modal-head-icon teal"><LinkIcon size={16} /></div>

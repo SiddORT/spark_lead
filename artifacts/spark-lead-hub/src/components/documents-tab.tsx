@@ -1,3 +1,4 @@
+import { failureMessage, responseMessage } from "@/lib/feedback";
 import { useState, useRef, useEffect } from "react";
 import {
   GitBranch, CircleDot, File, FileText, FileSpreadsheet, FileImage, FileVideo, FileAudio, FileArchive,
@@ -114,6 +115,7 @@ export function DocumentsTab({ leadId, leadStageName, leadStatusName, token }: D
     setUploading(true);
     let successCount = 0;
     let errorCount = 0;
+    let failure = "";
 
     for (const file of Array.from(files)) {
       try {
@@ -131,7 +133,7 @@ export function DocumentsTab({ leadId, leadStageName, leadStatusName, token }: D
           }),
         });
 
-        if (!urlRes.ok) throw new Error("Failed to get upload URL");
+        if (!urlRes.ok) throw new Error(responseMessage(urlRes.status, await urlRes.json().catch(() => null), "upload lead documents"));
         const { uploadURL, objectPath } = await urlRes.json();
 
         // Step 2: Upload to GCS
@@ -161,12 +163,12 @@ export function DocumentsTab({ leadId, leadStageName, leadStatusName, token }: D
           }),
         });
 
-        if (!docRes.ok) throw new Error("Failed to save document");
+        if (!docRes.ok) throw new Error(responseMessage(docRes.status, await docRes.json().catch(() => null), "save this document"));
         const newDoc = await docRes.json();
         setDocs((prev) => [newDoc, ...prev]);
         successCount++;
       } catch (err) {
-        console.error("Upload error:", err);
+        failure = err instanceof Error && err.name === "Error" ? err.message : failureMessage(err);
         errorCount++;
       }
     }
@@ -175,7 +177,7 @@ export function DocumentsTab({ leadId, leadStageName, leadStatusName, token }: D
       toast.success(`${successCount} file${successCount > 1 ? "s" : ""} uploaded`);
       invalidateRelated();
     }
-    if (errorCount > 0) toast.error(`${errorCount} file${errorCount > 1 ? "s" : ""} failed to upload`);
+    if (errorCount > 0) toast.error(`${errorCount} file${errorCount > 1 ? "s" : ""} failed to upload. ${failure}`);
 
     setUploading(false);
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -193,10 +195,10 @@ export function DocumentsTab({ leadId, leadStageName, leadStatusName, token }: D
         toast.success("Document deleted");
         invalidateRelated();
       } else {
-        toast.error("Failed to delete document");
+        toast.error(responseMessage(res.status, await res.json().catch(() => null), "delete this document"));
       }
-    } catch {
-      toast.error("Failed to delete document");
+    } catch (error) {
+      toast.error(failureMessage(error));
     } finally {
       setDeletingId(null);
     }
@@ -206,7 +208,7 @@ export function DocumentsTab({ leadId, leadStageName, leadStatusName, token }: D
     <div style={{ padding: "var(--sp-5)", display: "flex", flexDirection: "column", gap: "var(--sp-4)" }}>
 
       {/* Upload button */}
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "var(--sp-3)" }}>
+      {canEdit && <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "var(--sp-3)" }}>
         <input
           ref={fileInputRef}
           type="file"
@@ -237,7 +239,7 @@ export function DocumentsTab({ leadId, leadStageName, leadStatusName, token }: D
             )}
           </div>
         )}
-      </div>
+      </div>}
 
       {/* Document list */}
       {state === 'error' ? (
@@ -256,7 +258,7 @@ export function DocumentsTab({ leadId, leadStageName, leadStatusName, token }: D
           <FolderOpen size={32} style={{ opacity: 0.22 }} />
           <div style={{ fontSize: "var(--text-sm)", fontWeight: 600, color: "var(--text-secondary)" }}>No documents uploaded yet</div>
           <div style={{ fontSize: "var(--text-xs)", maxWidth: 240, lineHeight: 1.5 }}>
-            Upload proposals, agreements, or supporting files for this lead.
+            {canEdit ? "Upload proposals, agreements, or supporting files for this lead." : "No documents have been added."}
           </div>
         </div>
       ) : (
@@ -309,7 +311,7 @@ export function DocumentsTab({ leadId, leadStageName, leadStatusName, token }: D
                   >
                     <Download size={15} />
                   </DocumentAction>
-                  <button
+                  {canEdit && <button
                     className="docs-action-btn is-danger"
                     onClick={() => { if (window.confirm(`Delete ${doc.fileName}?`)) handleDelete(doc.id); }}
                     disabled={!canEdit || deletingId === doc.id}
@@ -318,7 +320,7 @@ export function DocumentsTab({ leadId, leadStageName, leadStatusName, token }: D
                     type="button"
                   >
                     {deletingId === doc.id ? <Loader2 size={15} className="spin" /> : <Trash2 size={15} />}
-                  </button>
+                  </button>}
                 </div>
               </div>
             );

@@ -1,3 +1,5 @@
+import { useCompanyOptions, useServiceOptions } from "@/hooks/use-master-options";
+import { failureMessage } from "@/lib/feedback";
 import {ExpandableText} from "./expandable-text";
 import {useDelivery} from './projects/data';
 import {useQuery} from '@tanstack/react-query';
@@ -8,9 +10,8 @@ import { createPortal } from "react-dom";
 import {
   useGetLead, useUpdateLead, useGetLeadNotes, useAddLeadNote,
   useDeleteLeadNote, useGetLeadActivities, useDeleteLead,
-  useGetServices, useGetServiceCompanies, getGetLeadsQueryKey,
+  useGetServiceCompanies, getGetLeadsQueryKey,
   getGetLeadActivitiesQueryKey, getGetLeadQueryKey,
-  useGetTeamMembers, useGetCompanies,
   useGetLeadFollowers, useFollowLead, useUnfollowLead,
   getGetLeadFollowersQueryKey,
 } from "@workspace/api-client-react";
@@ -119,8 +120,9 @@ function CompanyChipSelect({
   selectedCompanyIds: string[];
   onToggle: (id: string) => void;
 }) {
+  const canReadServices = useAuth().hasPermission("services", "read");
   const { data: companies = [] } = useGetServiceCompanies(serviceId, {
-    query: { queryKey: apiKeys.getGetServiceCompaniesQueryKey(serviceId), enabled: !!serviceId },
+    query: { queryKey: apiKeys.getGetServiceCompaniesQueryKey(serviceId), enabled: canReadServices && !!serviceId },
   });
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -218,6 +220,7 @@ function NotesSection({ leadId }: { leadId: string }) {
 
   const addMutation = useAddLeadNote({
     mutation: {
+      onError: error => toast.error(failureMessage(error,"add a note")),
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: [`/api/leads/${leadId}/notes`] });
         queryClient.invalidateQueries({ queryKey: getGetLeadActivitiesQueryKey(leadId || "") });
@@ -230,6 +233,7 @@ function NotesSection({ leadId }: { leadId: string }) {
   });
   const deleteMutation = useDeleteLeadNote({
     mutation: {
+      onError: error => toast.error(failureMessage(error,"delete this note")),
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: [`/api/leads/${leadId}/notes`] });
         queryClient.invalidateQueries({ queryKey: getGetLeadActivitiesQueryKey(leadId || "") });
@@ -258,7 +262,7 @@ function NotesSection({ leadId }: { leadId: string }) {
   return (
     <div className="notes-tab">
       {/* Input area */}
-      <div className="notes-input-wrap">
+      <PermissionCheck resource="leads" action="create"><div className="notes-input-wrap">
         <textarea
           className="notes-textarea"
           placeholder="Type a new note…"
@@ -300,6 +304,7 @@ function NotesSection({ leadId }: { leadId: string }) {
         </div>
       </div>
 
+      </PermissionCheck>
       {/* Search bar */}
       {allNotes.length > 0 && (
         <div style={{ padding: "var(--sp-2) var(--sp-4)", borderBottom: "1px solid var(--border)" }}>
@@ -396,8 +401,9 @@ function DocTimelineEntry({
   actorName,
   verb,
   payload,
-  isDocDeleted,
+  isDocDeleted, canSeeFiles,
 }: {
+  canSeeFiles: boolean;
   actorName: string | null | undefined;
   verb: "uploaded" | "deleted";
   payload: DocActivityPayload;
@@ -421,7 +427,7 @@ function DocTimelineEntry({
             <span className="doc-timeline-stage"><GitBranch size={12} /> {payload.stage}</span>
           )}
         </div>
-        {verb === "uploaded" && (
+        {canSeeFiles && verb === "uploaded" && (
           <div className="doc-timeline-actions">
             {url ? (
               <>
@@ -464,8 +470,8 @@ function DocTimelineEntry({
 function ActivityLog({ leadId }: { leadId: string }) {
   const { data: activities }       = useGetLeadActivities(leadId);
   const { resolveName }            = useUserMap();
-  const { data: services = [] }    = useGetServices();
-  const { data: companies = [] }   = useGetCompanies();
+  const services = useServiceOptions();
+  const companies = useCompanyOptions();
   const { data: stages = [] }      = usePipelineStages();
   const allStatuses                = (stages as any[]).flatMap((s: any) => s.statuses ?? []);
 
@@ -546,8 +552,23 @@ function DetailsTab({
   onCancelPendingLost,
   onKillReasonSave,
 }: any) {
-  const { data: services = [] } = useGetServices();
-
+  const { hasPermission } = useAuth();
+  const services = useServiceOptions();
+  if (!hasPermission('leads','update')) {
+    const name = (id: string) => users.find((u: any) => u.id === id)?.displayName ?? (id ? 'Unavailable' : 'Unassigned');
+    const fields = [
+      ['Stage', lead.stageName], ['Status', lead.statusName], ['Lead name',lead.leadName], ['Lead reference',lead.company],
+      ['Lead type',lead.leadType], ['Deal value (₹)',lead.dealValue], ['Description',lead.description],
+      ['Email',lead.contactEmail], ['Phone',lead.phone], ['Service',lead.serviceName],
+      ['Companies',lead.companies?.map((c:any)=>c.name).join(', ')], ['Lead owner',name(lead.leadOwner)],
+      ['Deal handler',name(lead.dealHandler)], ['Next action',lead.nextAction],
+      ...(lead.statusIsWon ? [['Final closed value (₹)',lead.finalValue],['Closure note',lead.closureNote]] : []),
+      ...(lead.statusIsLost ? [['Loss reason',lead.leadKillReason]] : []),
+    ];
+    return <div className="details-section"><dl className="lead-read-fields">
+      {fields.map(([label,value]) => <div key={label}><dt className="field-label">{label}</dt><dd>{value ?? '—'}</dd></div>)}
+    </dl><FollowersSection leadId={lead.id} ownerId={lead.leadOwner} handlerId={lead.dealHandler} /></div>;
+  }
   const selectedStage = stages.find((s: any) => s.id === localStageId) ?? null;
   const availableStatuses = selectedStage?.statuses?.filter((s: any) => s.isActive) ?? [];
 
@@ -850,7 +871,7 @@ function DetailsTab({
                 ...users
                   .map((u: any) => ({
                     value: u.id,
-                    label: u.displayName || u.email,
+                    label: u.displayName,
                     prefix: (
                       <span style={{
                         width: 20, height: 20, borderRadius: "50%",
@@ -858,7 +879,7 @@ function DetailsTab({
                         display: "inline-flex", alignItems: "center", justifyContent: "center",
                         fontSize: 11, fontWeight: 700, flexShrink: 0,
                       }}>
-                        {(u.displayName || u.email)[0].toUpperCase()}
+                        {(u.displayName)[0].toUpperCase()}
                       </span>
                     ),
                   })),
@@ -877,7 +898,7 @@ function DetailsTab({
                 ...users
                   .map((u: any) => ({
                     value: u.id,
-                    label: u.displayName || u.email,
+                    label: u.displayName,
                     prefix: (
                       <span style={{
                         width: 20, height: 20, borderRadius: "50%",
@@ -885,7 +906,7 @@ function DetailsTab({
                         display: "inline-flex", alignItems: "center", justifyContent: "center",
                         fontSize: 11, fontWeight: 700, flexShrink: 0,
                       }}>
-                        {(u.displayName || u.email)[0].toUpperCase()}
+                        {(u.displayName)[0].toUpperCase()}
                       </span>
                     ),
                   })),
@@ -1149,7 +1170,7 @@ function FollowButton({ leadId, lead }: { leadId: string; lead: any }) {
         toast.success("You're now following this lead");
       },
       onError: (err: any) => {
-        toast.error(err?.message || "Could not follow lead");
+        toast.error(failureMessage(err,"follow this lead"));
       },
     },
   });
@@ -1161,7 +1182,7 @@ function FollowButton({ leadId, lead }: { leadId: string; lead: any }) {
         toast.success("Unfollowed");
       },
       onError: (err: any) => {
-        toast.error(err?.message || "Could not unfollow");
+        toast.error(failureMessage(err,"unfollow this lead"));
       },
     },
   });
@@ -1208,11 +1229,11 @@ function FollowButton({ leadId, lead }: { leadId: string; lead: any }) {
 }
 
 // ─── Timeline tab ─────────────────────────────────────
-function TimelineTab({ leadId }: { leadId: string }) {
+function TimelineTab({ leadId, canSeeFiles }: { leadId: string; canSeeFiles: boolean }) {
   const { data: activities }       = useGetLeadActivities(leadId);
   const { resolveName }            = useUserMap();
-  const { data: services = [] }    = useGetServices();
-  const { data: companies = [] }   = useGetCompanies();
+  const services = useServiceOptions();
+  const companies = useCompanyOptions();
   const { data: stages = [] }      = usePipelineStages();
   const allStatuses                = (stages as any[]).flatMap((s: any) => s.statuses ?? []);
 
@@ -1289,7 +1310,7 @@ function TimelineTab({ leadId }: { leadId: string }) {
                       actorName={a.actorName}
                       verb={verb}
                       payload={payload}
-                      isDocDeleted={isDocDeleted}
+                      canSeeFiles={canSeeFiles} isDocDeleted={isDocDeleted}
                     />
                   );
                 })()
@@ -1331,16 +1352,18 @@ export function LeadDetailSheet({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const { token }                      = useAuth();
+  const { token, hasPermission, user } = useAuth();
   const { data: lead }                 = useGetLead(leadId || "", { query: { queryKey: apiKeys.getGetLeadQueryKey(leadId || ""), enabled: !!leadId } });
   const { data: notesData }            = useGetLeadNotes(leadId || "", { query: { queryKey: apiKeys.getGetLeadNotesQueryKey(leadId || ""), enabled: !!leadId } });
   const {can,request}=useDelivery();
   const [,openRoute]=useLocation();
   const link=useQuery<{id:string|null}>({queryKey:['/api/projects/linked',leadId,lead?.pipelineStatusId,lead?.outcome],queryFn:()=>request('linked/'+leadId),enabled:open&&!!leadId&&!!lead&&can('read')});
+  // Files have a stricter record scope than the general member lead list.
+  const canSeeFiles = !!user && !!lead && hasPermission('leads','read') && (
+    user.role === 'admin' || user.id === lead.dealHandler ||
+    (user.role !== 'deal_handler' && user.id === lead.leadOwner));
   const notesCount                     = (notesData as any[])?.length ?? 0;
-  const { users }                      = useUserMap();
-  const { data: teamMembers = [] }     = useGetTeamMembers();
-  const whitelistedUsers               = (teamMembers as any[]).filter((m: any) => m.whitelistStatus === "active");
+  const { users } = useUserMap();
   const queryClient                    = useQueryClient();
   const { data: pipelineStages = [] }  = usePipelineStages();
   const [activeTab, setActiveTab]      = useState<"details" | "notes" | "timeline" | "documents">("details");
@@ -1433,6 +1456,7 @@ export function LeadDetailSheet({
 
   const updateLeadMutation = useUpdateLead({
     mutation: {
+      onError: error => toast.error(failureMessage(error, "edit this lead")),
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getGetLeadsQueryKey() });
         queryClient.invalidateQueries({ queryKey: [`/api/leads/${leadId}`] });
@@ -1450,7 +1474,7 @@ export function LeadDetailSheet({
         onOpenChange(false);
       },
       onError: (error: any) => {
-        toast.error(error?.data?.message || "Failed to delete lead");
+        toast.error(failureMessage(error, "delete this lead"));
         setConfirmingDelete(false);
       },
     },
@@ -1485,7 +1509,7 @@ export function LeadDetailSheet({
   };
 
   const handleUpdate = (field: string, value: any) => {
-    if (!lead) return;
+    if (!lead || !hasPermission("leads","update")) return;
     if (lead[field as keyof typeof lead] === value) return;
     updateLeadMutation.mutate({ id: lead.id, data: { [field]: value } });
   };
@@ -1764,7 +1788,7 @@ export function LeadDetailSheet({
             { id: "notes",     label: notesCount > 0 ? `Notes & Follow-Up (${notesCount})` : "Notes & Follow-Up", icon: <MessageSquare size={13} /> },
             { id: "timeline",  label: "Timeline",       icon: <History size={13} /> },
             { id: "documents", label: "Documents",      icon: <Folder size={13} /> },
-          ].map((tab) => (
+          ].filter(tab => tab.id !== "documents" || canSeeFiles).map((tab) => (
             <button
               key={tab.id}
               className={`sheet-tab ${activeTab === tab.id ? "is-active" : ""}`}
@@ -1788,7 +1812,7 @@ export function LeadDetailSheet({
             <div style={{ padding: "var(--sp-8)", textAlign: "center", color: "var(--text-muted)" }}>
               Loading…
             </div>
-          ) : activeTab === "details" ? (
+          ) : activeTab === "details" || (activeTab === "documents" && !canSeeFiles) ? (
             <DetailsTab
               lead={lead}
               localStageId={localStageId}
@@ -1801,7 +1825,7 @@ export function LeadDetailSheet({
               onCompanyToggle={handleCompanyToggle}
               handleUpdate={handleUpdate}
               stages={pipelineStages}
-              users={whitelistedUsers}
+              users={users}
               pendingLostStatusId={pendingLostStatusId}
               localKillReason={localKillReason}
               setLocalKillReason={setLocalKillReason}
@@ -1811,8 +1835,8 @@ export function LeadDetailSheet({
               onKillReasonSave={handleKillReasonSave}
             />
           ) : activeTab === "timeline" ? (
-            <TimelineTab leadId={lead.id} />
-          ) : activeTab === "documents" ? (
+            <TimelineTab leadId={lead.id} canSeeFiles={canSeeFiles} />
+          ) : activeTab === "documents" && canSeeFiles ? (
             <DocumentsTab
               leadId={lead.id}
               leadStageName={(lead as any).stageName ?? null}

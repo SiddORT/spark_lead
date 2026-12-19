@@ -1,10 +1,11 @@
+import { useCompanyOptions, useServiceOptions } from "@/hooks/use-master-options";
+import { isWon, isLost } from "@/lib/lead-classification";
 import {CompactFilters} from "@/components/compact-filters";
 import * as apiKeys from "@workspace/api-client-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import {
   useGetLeads, useGetAnalyticsStats, useGetLeadTrend,
-  useGetServices, useGetCompanies,
-} from "@workspace/api-client-react";
+  } from "@workspace/api-client-react";
 import { usePipelineStages } from "@/hooks/use-pipeline";
 import { StatCardSkeleton, TableRowSkeleton } from "@/components/skeleton";
 import { useUserMap } from "@/hooks/use-user-map";
@@ -139,13 +140,14 @@ export function Dashboard() {
   // Gate ALL lead data behind the live permission check.  When leads.read is
   // toggled off by an admin, this becomes false within milliseconds (via the
   // BroadcastChannel sync), which disables the fetches and hides the UI.
+  const reports = hasPermission("reports", "read");
   const canReadLeads = hasPermission("leads", "read");
 
   const { data: leads = [], isLoading: leadsLoading } = useGetLeads({ query: { queryKey: apiKeys.getGetLeadsQueryKey(), enabled: canReadLeads } });
-  const { data: trendData = [] } = useGetLeadTrend({ query: { queryKey: apiKeys.getGetLeadTrendQueryKey(), enabled: canReadLeads } });
+  const { data: trendData = [] } = useGetLeadTrend({ query: { queryKey: apiKeys.getGetLeadTrendQueryKey(), enabled: reports && canReadLeads } });
   const { data: pipelineStages = [] } = usePipelineStages();
-  const { data: services = [] } = useGetServices();
-  const { data: allCompanies = [] } = useGetCompanies();
+  const services = useServiceOptions();
+  const allCompanies = useCompanyOptions();
   const { resolveName } = useUserMap();
 
   // ─── Stacked Pipeline Chart Data ───────────────────────────
@@ -220,6 +222,7 @@ export function Dashboard() {
   }, [pipelineStages]);
 
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
+  useEffect(() => { if (!canReadLeads) setSelectedLeadId(null); }, [canReadLeads]);
   const [showLegendPopover, setShowLegendPopover] = useState(false);
   const [activeStatus, setActiveStatus] = useState<string | null>(null);
   const legendBtnRef = useRef<HTMLDivElement>(null);
@@ -315,8 +318,6 @@ export function Dashboard() {
   const companyOptions = availableCompanies.map((c: any) => ({ value: c.name, label: c.name }));
 
   // Outcome helpers — defined before filteredLeads so useMemo can use them
-  const isWon      = (l: any) => l.statusIsWon  === true || l.outcome === "closed";
-  const isLost     = (l: any) => l.statusIsLost === true || l.outcome === "lost";
   const isTerminal = (l: any) => isWon(l) || isLost(l);
 
   // Filtered leads
@@ -393,7 +394,7 @@ export function Dashboard() {
     tbodyRows = Array.from({ length: 6 }).map((_, i) => <TableRowSkeleton key={i} cols={8} />);
   } else if (paginatedLeads.length > 0) {
     tbodyRows = paginatedLeads.map((lead: any) => {
-      const isLeadLost = lead.statusIsLost === true || lead.outcome === "lost";
+      const isLeadLost = isLost(lead);
       return (
         <tr
           key={lead.id}
@@ -594,7 +595,7 @@ export function Dashboard() {
 
       {/* Charts — only rendered when leads.read is true */}
       {canReadLeads && <div className="charts-grid" style={{ marginBottom: "var(--space-5)" }}>
-        <div className="chart-card" style={{ height: 280, display: "flex", flexDirection: "column" }}>
+        {reports && <div className="chart-card" style={{ height: 280, display: "flex", flexDirection: "column" }}>
           <div className="chart-title">Lead Volume (30 Days)</div>
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={trendData}>
@@ -613,7 +614,7 @@ export function Dashboard() {
               <Area type="monotone" dataKey="count" stroke="hsl(196 100% 46%)" strokeWidth={2.5} fillOpacity={1} fill="url(#tealGrad)" />
             </AreaChart>
           </ResponsiveContainer>
-        </div>
+        </div>}
         <div className="chart-card" style={{ display: "flex", flexDirection: "column", position: "relative" }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "var(--space-3)" }}>
             <div className="chart-title" style={{ margin: 0 }}>Pipeline by Stage</div>
@@ -1064,11 +1065,11 @@ export function Dashboard() {
       </div>
       </>}
 
-      <LeadDetailSheet
+      {canReadLeads && <LeadDetailSheet
         leadId={selectedLeadId}
         open={!!selectedLeadId}
         onOpenChange={open => !open && setSelectedLeadId(null)}
-      />
+      />}
     </div>
   );
 }

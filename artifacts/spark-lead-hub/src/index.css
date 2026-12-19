@@ -4276,3 +4276,6 @@ input:is([type=date],[type=time],[type=datetime-local]){color-scheme:dark}
 }
 .dashboard-filter-bar button:focus-visible{outline:2px solid var(--teal)!important;outline-offset:-2px}
 .sheet-lead-meta .sheet-value-chip{padding:3px 7px;border-radius:6px;line-height:1.4;overflow-wrap:anywhere}
+
+.lead-read-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr)); gap:16px; }
+.lead-read-fields dd { margin:4px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }

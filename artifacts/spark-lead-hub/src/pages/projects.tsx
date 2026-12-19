@@ -1,3 +1,4 @@
+import { useAuth } from "@/components/auth-provider";
 import { ProjectBell } from "@/components/follow-up-bell";
 import { localDay } from "@/components/projects/data";
 import { formatShortDate } from "@/lib/utils";
@@ -23,6 +24,8 @@ export function Projects() {
       () => new URLSearchParams(window.location.search).get("project") || "",
     ),
     [lead, setLead] = useState("");
+  const canReadLead = useAuth().hasPermission('leads', 'read');
+  useEffect(() => { if (!canReadLead) setLead(''); }, [canReadLead]);
   const opener = useRef<HTMLButtonElement | null>(null);
   const [filters, set] = useState<GetProjectsParams>({}),
     [page, go] = useState(1),
@@ -442,7 +445,7 @@ export function Projects() {
         <ProjectPanel
           key={id}
           reminderId={reminderId}
-          suspended={!!lead}
+          suspended={canReadLead && !!lead}
           id={id}
           steps={steps}
           close={() => {
@@ -457,7 +460,7 @@ export function Projects() {
           viewLead={setLead}
         />
       )}
-      {lead && (
+      {canReadLead && lead && (
         <LeadDetailSheet
           leadId={lead}
           open

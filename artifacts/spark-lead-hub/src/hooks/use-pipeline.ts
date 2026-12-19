@@ -1,3 +1,4 @@
+import { responseMessage, failureMessage } from "@/lib/feedback";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 export interface PipelineStatus {
@@ -31,73 +32,74 @@ function authHeaders() {
   return { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
 }
 
+async function pipelineFetch(path: string, init: RequestInit) {
+  const item = path.includes('/statuses') ? 'status' : 'stage';
+  const verb = init.method === 'DELETE' ? 'delete' : init.method === 'PATCH' ? 'edit' : init.method === 'POST' ? 'create' : 'view';
+  const res = await fetch(path, init).catch(error => { throw Error(failureMessage(error)); });
+  if (!res.ok) {
+    const body = await res.clone().json().catch(() => null);
+    if (res.status === 409 && body?.impact && item === 'status' && verb === 'edit') return res;
+    throw Error(responseMessage(res.status, body, `${verb} this ${item}`));
+  }
+  return res;
+}
+
 async function fetchStages(): Promise<PipelineStage[]> {
-  const res = await fetch("/api/pipeline/stages", { headers: authHeaders() });
-  if (!res.ok) throw new Error("Failed to load pipeline stages");
+  const res = await pipelineFetch("/api/pipeline/stages", { headers: authHeaders() });
   return res.json();
 }
 
 async function createStage(data: any): Promise<PipelineStage> {
-  const res = await fetch("/api/pipeline/stages", {
+  const res = await pipelineFetch("/api/pipeline/stages", {
     method: "POST",
     headers: authHeaders(),
     body: JSON.stringify(data),
   });
-  if (!res.ok) throw new Error("Failed to create stage");
   return res.json();
 }
 
 async function updateStage(id: string, data: any): Promise<PipelineStage> {
-  const res = await fetch(`/api/pipeline/stages/${id}`, {
+  const res = await pipelineFetch(`/api/pipeline/stages/${id}`, {
     method: "PATCH",
     headers: authHeaders(),
     body: JSON.stringify(data),
   });
-  if (!res.ok) throw new Error("Failed to update stage");
   return res.json();
 }
 
 async function deleteStage(id: string): Promise<void> {
-  const res = await fetch(`/api/pipeline/stages/${id}`, {
+  const res = await pipelineFetch(`/api/pipeline/stages/${id}`, {
     method: "DELETE",
     headers: authHeaders(),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || "Failed to delete stage");
-  }
+
 }
 
 async function createStatus(data: any): Promise<PipelineStatus> {
-  const res = await fetch("/api/pipeline/statuses", {
+  const res = await pipelineFetch("/api/pipeline/statuses", {
     method: "POST",
     headers: authHeaders(),
     body: JSON.stringify(data),
   });
-  if (!res.ok) throw new Error("Failed to create status");
   return res.json();
 }
 
 async function updateStatus(id: string, data: any): Promise<PipelineStatus> {
-  const res = await fetch(`/api/pipeline/statuses/${id}`, {
+  const res = await pipelineFetch(`/api/pipeline/statuses/${id}`, {
     method: "PATCH",
     headers: authHeaders(),
     body: JSON.stringify(data),
   });
   if(res.status===409){const preview=await res.json();if(!preview.impact||!window.confirm(`This change will create ${preview.impact} new project(s) from matching leads. Existing project links will remain unchanged. Continue?`))throw Error('No changes made.');return updateStatus(id,{...data,confirmImpact:preview.confirmation})}
-  if (!res.ok) throw new Error("Failed to update status");
   return res.json();
 }
 
 async function deleteStatus(id: string): Promise<void> {
-  const res = await fetch(`/api/pipeline/statuses/${id}`, {
+  const res = await pipelineFetch(`/api/pipeline/statuses/${id}`, {
     method: "DELETE",
     headers: authHeaders(),
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || "Failed to delete status");
-  }
+
 }
 
 export const PIPELINE_STAGES_KEY = ["pipeline", "stages"];

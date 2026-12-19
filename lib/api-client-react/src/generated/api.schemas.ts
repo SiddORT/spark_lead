@@ -682,8 +682,6 @@ export interface InviteUserInput {
 export interface UserMapEntry {
   id: string;
   displayName: string;
-  email: string;
-  role: string;
 }
 
 export interface RolePermission {

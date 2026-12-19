@@ -18,7 +18,7 @@ import {
   auditLogTable,
 } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
-import { requireAuth, requireAdmin } from "../lib/auth";
+import { requireAuth, requireAdmin, requirePermission, getPermissionsForRole } from "../lib/auth";
 import type { AuthRequest } from "../lib/auth";
 import { sendPasswordSetupEmail } from "../lib/email";
 
@@ -35,7 +35,18 @@ const directoryFields = {
 
 router.get("/users", requireAuth, async (req: AuthRequest, res) => {
   try {
-    const result = await db.select(directoryFields).from(usersTable).orderBy(usersTable.displayName);
+    const permissions = await getPermissionsForRole(req.user!.role);
+    const leads = permissions.leads;
+    if (!permissions.team?.read && !leads?.read && !leads?.create && !leads?.update) {
+      res.status(403).json({ message: "You do not have permission to view assignment options." });
+      return;
+    }
+    const result = await db.select({
+      id: usersTable.id,
+      displayName: sql<string>`coalesce(nullif(trim(${usersTable.displayName}),''),'User ' || left(${usersTable.id}::text,8))`,
+    }).from(usersTable)
+      .innerJoin(whitelistedUsersTable, eq(whitelistedUsersTable.email,usersTable.email))
+      .where(eq(whitelistedUsersTable.status,'active')).orderBy(usersTable.displayName);
     res.json(result);
   } catch (err) {
     req.log.error({ err }, "Get users map error");
@@ -43,7 +54,7 @@ router.get("/users", requireAuth, async (req: AuthRequest, res) => {
   }
 });
 
-router.get("/members", requireAuth, async (req: AuthRequest, res) => {
+router.get("/members", requireAuth, requirePermission("team", "read"), async (req: AuthRequest, res) => {
   try {
     const result = await db.select({
       id: directoryFields.id,

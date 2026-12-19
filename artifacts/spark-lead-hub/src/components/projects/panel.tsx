@@ -1,3 +1,4 @@
+import { failureMessage } from "@/lib/feedback";
 import { ExpandableText } from "../expandable-text";
 import { Files, TimelineFile } from "./files";
 import { Folder } from "lucide-react";
@@ -203,6 +204,11 @@ export function ProjectPanel({
   useEffect(() => {
     document.querySelector(".pj-body")?.scrollTo(0, 0);
   }, [tab]);
+  const visibleTabs = [0, 1];
+  if (hasPermission('projects','timeline')) visibleTabs.push(2);
+  if (['view_files','upload_files','delete_files'].some(a => hasPermission('projects',a))) visibleTabs.push(3);
+  const allowedTab = visibleTabs.includes(tab);
+  useEffect(() => { if (!allowedTab) set(0); }, [allowedTab]);
   const focused = useRef(false);
   useEffect(() => {
     if (
@@ -263,7 +269,7 @@ export function ProjectPanel({
               </div>
               <div className="pj-row pj-meta flex-wrap">
                 <strong>Value: {money(s.finalValue)}</strong>
-                {p.canViewLead && (
+                {p.canViewLead && hasPermission("leads", "read") && (
                   <button
                     className="pj-link pj-source"
                     ref={source}
@@ -295,6 +301,8 @@ export function ProjectPanel({
             >
               {["Details", "Project Update", "Timeline", "Documents"].map(
                 (label, i) => {
+                  const pos = visibleTabs.indexOf(i);
+                  if (pos < 0) return null;
                   const Icon = [Info, NotebookPen, History, Folder][i];
                   return (
                     <button
@@ -307,10 +315,10 @@ export function ProjectPanel({
                       onKeyDown={(e) => {
                         const next = (
                           {
-                            ArrowRight: (i + 1) % 4,
-                            ArrowLeft: (i + 3) % 4,
+                            ArrowRight: visibleTabs[(pos + 1) % visibleTabs.length],
+                            ArrowLeft: visibleTabs[(pos + visibleTabs.length - 1) % visibleTabs.length],
                             Home: 0,
-                            End: 3,
+                            End: visibleTabs[visibleTabs.length - 1],
                           } as Record<string, number>
                         )[e.key];
                         if (next === undefined) return;
@@ -365,7 +373,7 @@ export function ProjectPanel({
                 ) : (
                   <p>Timeline access is restricted.</p>
                 ))}
-              {tab === 3 && <Files p={p} />}
+              {allowedTab && tab === 3 && <Files p={p} />}
             </div>
           </>
         )}
@@ -405,6 +413,7 @@ function Update({
     requestId: "",
   };
   const [error, fail] = useState("");
+  useEffect(() => { fail(""); }, [d.requestId]);
   const stale = d.revision !== p.revision;
   function submit() {
     save.mutate(
@@ -432,7 +441,7 @@ function Update({
           toast.success("Project updated");
         },
         onError: (e: any) => {
-          fail(e.data?.message || "Unable to save. Your input is still here.");
+          fail(failureMessage(e,"update this project"));
           cache.invalidateQueries({ queryKey: getGetProjectQueryKey(p.id) });
         },
       },
@@ -441,13 +450,14 @@ function Update({
   const locked = isTerminal(p.delivery?.lifecycle);
   const next = steps.find((x) => x.id === d.statusId)?.lifecycle || "Ongoing";
   const can = (a: string) => hasPermission("projects", a);
-  const needed = (
+  const lifecycleAction = (state: string) => (
     {
       Completed: "complete",
       Cancelled: "cancel",
       Terminated: "terminate",
     } as Record<string, string>
-  )[next];
+  )[state];
+  const needed = lifecycleAction(next);
   const stages = steps.filter((s) => !s.stageId),
     statuses = steps.filter((s) => s.stageId && s.stageId === d.stageId);
   return (
@@ -487,7 +497,7 @@ function Update({
                       onChange={(e) =>
                         set({
                           ...d,
-                          reason: undefined,
+                          reason: d.reopen ? d.reason : undefined,
                           completion: undefined,
                           requestId: crypto.randomUUID(),
                           ...(i
@@ -502,7 +512,10 @@ function Update({
                       <option value="" disabled={!i && !!p.stageId}>
                         Unassigned
                       </option>
-                      {options.map((t) => (
+                      {options.filter(t => {
+                        const action = lifecycleAction(t.lifecycle || "Ongoing");
+                        return !i || !action || can(action) || t.id === p.statusId;
+                      }).map((t) => (
                         <option
                           disabled={
                             !!d.reopen && i === 1 && t.lifecycle !== "Ongoing"

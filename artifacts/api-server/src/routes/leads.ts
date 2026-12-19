@@ -1,4 +1,4 @@
-import {validateLeadStep,syncLead,ProjectError} from "../lib/conversion";
+import {type Tx, validId, validateLeadStep,syncLead,ProjectError} from "../lib/conversion";
 import { Router } from "express";
 import { v4 as uuidv4 } from "uuid";
 import { db } from "@workspace/db";
@@ -13,6 +13,7 @@ import {
   companiesTable,
   servicesTable,
   usersTable,
+  whitelistedUsersTable,
   auditLogTable,
   pipelineStagesTable,
   pipelineStatusesTable,
@@ -139,6 +140,22 @@ async function resolveActivitiesForEmail(
 const router = Router();
 
 // Apply the existing list visibility rule to exports and individual lead operations too.
+// Validate new choices only: historical assignments must survive unrelated edits.
+async function validateAssignments(tx: Tx, data: Partial<typeof leadsTable.$inferSelect>, old?: typeof leadsTable.$inferSelect) {
+  const ids = new Set<string>();
+  for (const key of ["leadOwner", "dealHandler"] as const) {
+    const id = data[key];
+    if (id == null || id === "" || id === old?.[key]) continue;
+    if (!validId(id)) throw new ProjectError("Choose an active lead owner or handler.");
+    ids.add(id);
+  }
+  if (!ids.size) return;
+  const active = await tx.select({id: usersTable.id}).from(usersTable)
+    .innerJoin(whitelistedUsersTable, eq(whitelistedUsersTable.email, usersTable.email))
+    .where(and(inArray(usersTable.id, [...ids]), eq(whitelistedUsersTable.status, "active"))).for("share");
+  if (active.length !== ids.size) throw new ProjectError("Choose an active lead owner or handler.");
+}
+
 function leadScope({role, userId}: NonNullable<AuthRequest['user']>) {
   const handler = eq(leadsTable.dealHandler, userId);
   if (role === 'deal_handler') return handler;
@@ -407,6 +424,7 @@ router.post("/", requireAuth, requirePermission("leads", "create"), async (req: 
     const leadId = uuidv4();
 
     await db.transaction(async (tx) => {
+      await validateAssignments(tx, data);
       await validateLeadStep(tx,data.pipelineStageId||null,data.pipelineStatusId||null);
       await tx.insert(leadsTable).values({
         id: leadId,
@@ -502,6 +520,7 @@ router.patch("/:id", requirePermission("leads", "update"), async (req: AuthReque
       const old = existing[0];
       const { companyIds, ...updateData } = req.body;
 
+      await validateAssignments(tx, updateData, old);
       if(updateData.pipelineStageId!==undefined||updateData.pipelineStatusId!==undefined)await validateLeadStep(tx,updateData.pipelineStageId===undefined?old.pipelineStageId:updateData.pipelineStageId,updateData.pipelineStatusId===undefined?old.pipelineStatusId:updateData.pipelineStatusId);
       // Track changes for activity log
       const activities: any[] = [];

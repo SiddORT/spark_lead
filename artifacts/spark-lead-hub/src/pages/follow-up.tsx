@@ -1,7 +1,8 @@
+import { useCompanyOptions, useServiceOptions } from "@/hooks/use-master-options";
 import {CompactFilters} from "@/components/compact-filters";
 import { calendarDate } from "@/lib/utils";
 import { useState, useMemo, useEffect } from "react";
-import { useGetLeads, useGetServices, useGetCompanies } from "@workspace/api-client-react";
+import { useGetLeads } from "@workspace/api-client-react";
 import { usePipelineStages } from "@/hooks/use-pipeline";
 import { TableRowSkeleton } from "@/components/skeleton";
 import { useUserMap } from "@/hooks/use-user-map";
@@ -89,8 +90,8 @@ function QuickChip({
 // ─── Follow Up Page ────────────────────────────────────
 export function FollowUp() {
   const { data: leads = [], isLoading: leadsLoading } = useGetLeads();
-  const { data: services = [] }                        = useGetServices();
-  const { data: allCompanies = [] }                    = useGetCompanies();
+  const services = useServiceOptions();
+  const allCompanies = useCompanyOptions();
   const { data: stages = [] }                          = usePipelineStages();
   const { resolveName }                                = useUserMap();
 

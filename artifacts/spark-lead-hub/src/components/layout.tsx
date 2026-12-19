@@ -23,11 +23,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
   // Section visibility — hide entire group when none of its items are accessible
   const hasMasterDataSection = hasPermission("project_pipeline", "read") || hasPermission("companies", "read") ||
                                hasPermission("services",  "read") ||
-                               hasPermission("pipeline",  "read") ||
-                               hasPermission("settings",  "read");
+                               hasPermission("pipeline",  "read");
   const hasAdminSection      = hasPermission("reports",  "read") ||
                                hasPermission("team",     "read") ||
-                               hasPermission("settings", "read") ||
+                               user?.role === "admin" ||
                                hasPermission("audit",    "read");
   const { theme, toggleTheme } = useTheme();
   const [location] = useLocation();
@@ -72,10 +71,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
   }, [mobileOpen]);
 
   // ── Sidebar count badges ──────────────────────────────
+  const canCreate = hasPermission("leads", "create");
+  useEffect(() => { if (!canCreate) setFabOpen(false); }, [canCreate]);
   const enabled = !!token;
-  const { data: allLeads = [] }     = useGetLeads({ query: { queryKey: apiKeys.getGetLeadsQueryKey(), enabled, staleTime: 60_000 } });
-  const { data: allCompanies = [] } = useGetCompanies({ query: { queryKey: apiKeys.getGetCompaniesQueryKey(), enabled, staleTime: 60_000 } });
-  const { data: allServices = [] }  = useGetServices({ query: { queryKey: apiKeys.getGetServicesQueryKey(), enabled, staleTime: 60_000 } });
+  const { data: allLeads = [] }     = useGetLeads({ query: { queryKey: apiKeys.getGetLeadsQueryKey(), enabled: enabled && hasPermission("leads","read"), staleTime: 60_000 } });
+  const { data: allCompanies = [] } = useGetCompanies({ query: { queryKey: apiKeys.getGetCompaniesQueryKey(), enabled: enabled && hasPermission("companies","read"), staleTime: 60_000 } });
+  const { data: allServices = [] }  = useGetServices({ query: { queryKey: apiKeys.getGetServicesQueryKey(), enabled: enabled && hasPermission("services","read"), staleTime: 60_000 } });
 
   const followUpCount = (allLeads as any[]).filter((l: any) => {
     if (!l.activeFollowUpDate || l.statusIsWon || l.statusIsLost) return false;
@@ -224,11 +225,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
         }}>
           <SectionLabel title="Main" />
           <NavItem href="/" icon={LayoutDashboard} label="Dashboard" />
-          <NavItem href="/kanban" icon={Kanban} label="Kanban Board" />
+          <PermissionCheck resource="leads" action="read"><NavItem href="/kanban" icon={Kanban} label="Kanban Board" /></PermissionCheck>
           <PermissionCheck resource="leads" action="create">
             <NavItem href="/leads/new" icon={PlusCircle} label="New Lead" />
           </PermissionCheck>
-          <NavItem href="/follow-up" icon={CalendarClock} label="Follow Up" badge={followUpCount} />
+          <PermissionCheck resource="leads" action="read"><NavItem href="/follow-up" icon={CalendarClock} label="Follow Up" badge={followUpCount} /></PermissionCheck>
 
           <PermissionCheck resource="projects" action="read">
             <SectionLabel title="Ongoing Projects" />
@@ -258,9 +259,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <PermissionCheck resource="team" action="read">
                 <NavItem href="/team" icon={Users} label="Team" />
               </PermissionCheck>
-              <PermissionCheck resource="settings" action="read">
-                <NavItem href="/settings/permissions" icon={ShieldCheck} label="Permissions" />
-              </PermissionCheck>
+              {user?.role === "admin" && <NavItem href="/settings/permissions" icon={ShieldCheck} label="Permissions" />}
               <PermissionCheck resource="audit" action="read">
                 <NavItem href="/audit" icon={ScrollText} label="Audit Log" />
               </PermissionCheck>
@@ -449,7 +448,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </button>
       </PermissionCheck>}
 
-      <CreateLeadDrawer open={fabOpen} onClose={() => setFabOpen(false)} />
+      {canCreate && fabOpen && <CreateLeadDrawer open onClose={() => setFabOpen(false)} />}
     </div>
   );
 }

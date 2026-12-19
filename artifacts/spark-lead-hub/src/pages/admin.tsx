@@ -1,3 +1,4 @@
+import { failureMessage } from "@/lib/feedback";
 import { useState } from "react";
 import {
   useGetPermissions, useUpdatePermission,
@@ -98,8 +99,8 @@ export function Permissions() {
             detail: { resource: perm.resource, action: perm.action, role: perm.roleName, allowed: newAllowed },
           }));
         },
-        onError: () => {
-          toast.error("Failed to update permission. Please try again.");
+        onError: (error) => {
+          toast.error(failureMessage(error,"update this permission"));
         },
         onSettled: () => setSaving(null),
       }

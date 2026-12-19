@@ -1,3 +1,5 @@
+import { useAuth } from "@/components/auth-provider";
+import { failureMessage } from "@/lib/feedback";
 import { useState } from "react";
 import {
   DndContext,
@@ -39,10 +41,11 @@ function KanbanCard({
   onClick?: () => void;
   isOverlay?: boolean;
 }) {
+  const canMove = useAuth().hasPermission("leads", "update");
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: lead.id,
     data: { lead, stageColor },
-    disabled: isOverlay,
+    disabled: isOverlay || !canMove,
   });
 
   const style: React.CSSProperties = {
@@ -50,7 +53,7 @@ function KanbanCard({
     border: `1px solid ${isDragging ? stageColor : "var(--border-subtle)"}`,
     borderRadius: "var(--radius-md)",
     padding: "12px 14px",
-    cursor: isOverlay ? "grabbing" : "grab",
+    cursor: isOverlay ? "grabbing" : canMove ? "grab" : "pointer",
     transition: isDragging ? "none" : "border-color 150ms ease, box-shadow 150ms ease",
     boxShadow: isOverlay ? `0 12px 32px hsl(222 22% 3% / 0.6), 0 0 16px ${stageColor}26` : "none",
     opacity: isDragging ? 0.4 : 1,
@@ -288,6 +291,7 @@ function KanbanColumn({
 
 // ─── Main board ───────────────────────────────────────
 export function KanbanBoard() {
+  const canMove = useAuth().hasPermission("leads", "update");
   const { data: leads = [], isLoading: leadsLoading } = useGetLeads();
   const { data: stages = [], isLoading: stagesLoading } = usePipelineStages();
   const updateLead = useUpdateLead();
@@ -319,7 +323,7 @@ export function KanbanBoard() {
     const { active, over } = event;
     setActiveId(null);
 
-    if (!over) return;
+    if (!canMove || !over) return;
     const draggableId = active.id as string;
     const newStageId = over.id as string;
 
@@ -355,8 +359,8 @@ export function KanbanBoard() {
           queryClient.invalidateQueries({ queryKey: getGetLeadsQueryKey() });
           queryClient.invalidateQueries({ queryKey: ["analytics"] });
         },
-        onError: () => {
-          toast.error("Failed to move lead");
+        onError: (error) => {
+          toast.error(failureMessage(error, "move this lead"));
           queryClient.invalidateQueries({ queryKey: getGetLeadsQueryKey() });
         },
       }
@@ -399,7 +403,7 @@ export function KanbanBoard() {
             <KanbanIcon size={28} style={{ color: "var(--teal)" }} />
             Kanban Pipeline
           </h1>
-          <p className="page-subtitle">Drag cards to move leads between stages</p>
+          <p className="page-subtitle">{canMove ? "Drag cards to move leads between stages" : "View leads by pipeline stage"}</p>
         </div>
       </div>
 
