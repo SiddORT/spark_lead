@@ -98,6 +98,7 @@ export type ProjectRemindersItem = {
 };
 
 export interface Project {
+  activeFollowDates?: string[];
   visitedStageIds?: string[];
   initialization?: ProjectInitialization;
   id: string;
@@ -771,6 +772,7 @@ export type GetProjectsParams = {
   deliveryOwner?: string;
   team?: string;
   lifecycle?: string;
+  urgency?: string;
   overdue?: string;
   unassigned?: string;
   today?: string;
@@ -781,8 +783,19 @@ export type GetDeliveryReaders200Item = {
   name: string;
 };
 
+export type GetDeliveryReminders200ItemKind =
+  (typeof GetDeliveryReminders200ItemKind)[keyof typeof GetDeliveryReminders200ItemKind];
+
+export const GetDeliveryReminders200ItemKind = {
+  plannedStart: "plannedStart",
+  target: "target",
+  followUp: "followUp",
+} as const;
+
 export type GetDeliveryReminders200Item = {
   id: string;
+  kind: GetDeliveryReminders200ItemKind;
+  held: boolean;
   projectId: string;
   date: string;
   time: string;

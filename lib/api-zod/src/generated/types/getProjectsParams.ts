@@ -21,6 +21,7 @@ export type GetProjectsParams = {
   deliveryOwner?: string;
   team?: string;
   lifecycle?: string;
+  urgency?: string;
   overdue?: string;
   unassigned?: string;
   today?: string;

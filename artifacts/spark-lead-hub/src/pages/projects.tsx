@@ -1,6 +1,6 @@
 import { useAuth } from "@/components/auth-provider";
 import { ProjectBell } from "@/components/follow-up-bell";
-import { localDay } from "@/components/projects/data";
+import { useProjectDay, deadlineLines } from "@/components/projects/deadlines";
 import { formatShortDate } from "@/lib/utils";
 import { useState, useEffect, useRef } from "react";
 import {
@@ -24,8 +24,10 @@ export function Projects() {
       () => new URLSearchParams(window.location.search).get("project") || "",
     ),
     [lead, setLead] = useState("");
-  const canReadLead = useAuth().hasPermission('leads', 'read');
-  useEffect(() => { if (!canReadLead) setLead(''); }, [canReadLead]);
+  const canReadLead = useAuth().hasPermission("leads", "read");
+  useEffect(() => {
+    if (!canReadLead) setLead("");
+  }, [canReadLead]);
   const opener = useRef<HTMLButtonElement | null>(null);
   const [filters, set] = useState<GetProjectsParams>({}),
     [page, go] = useState(1),
@@ -84,16 +86,22 @@ export function Projects() {
     filters.team,
     filters.lifecycle,
     filters.overdue,
+    filters.urgency,
     filters.unassigned,
   ].filter(Boolean).length;
   const size = filters.size ?? 10;
-  const params = { ...filters, page, size, today: localDay() };
+  const today = useProjectDay();
+  const params = { ...filters, page, size, today };
   const query = useGetProjects(params, {
-      query: { queryKey: getGetProjectsQueryKey(params), staleTime: 0 },
+      query: {
+        queryKey: getGetProjectsQueryKey(params),
+        staleTime: 0,
+        gcTime: 0,
+      },
     }),
     config = useGetProjectPipeline(),
     steps = config.data ?? [],
-    data = query.data;
+    data = query.isError ? undefined : query.data;
   useEffect(() => {
     if (data && page > 1 && data.total <= (page - 1) * size)
       go(Math.max(1, Math.ceil(data.total / size)));
@@ -267,16 +275,34 @@ export function Projects() {
             ].map((value) => ({ value, label: value || "All lifecycles" }))}
             onChange={(lifecycle) => update({ lifecycle })}
           />
-          {(["overdue", "unassigned"] as const).map((k) => (
-            <button
-              key={k}
-              className="btn btn-secondary"
-              aria-pressed={!!filters[k]}
-              onClick={() => update({ [k]: filters[k] ? undefined : "1" })}
-            >
-              {k === "overdue" ? "Overdue" : "Unassigned"}
-            </button>
-          ))}
+          <CustomSelect
+            placeholder="All deadlines"
+            value={filters.overdue ? "overdue" : filters.urgency || ""}
+            options={Object.entries({
+              "": "All deadlines",
+              overdue: "Overdue",
+              today: "Due today",
+              tomorrow: "Due tomorrow",
+              plannedStart: "Missed planned start",
+              target: "Missed target completion",
+              followUp: "Overdue follow-up",
+            }).map(([value, label]) => ({ value, label }))}
+            onChange={(v) =>
+              update({
+                overdue: v === "overdue" ? "1" : undefined,
+                urgency: v === "overdue" || !v ? undefined : v,
+              })
+            }
+          />
+          <button
+            className="btn btn-secondary"
+            aria-pressed={!!filters.unassigned}
+            onClick={() =>
+              update({ unassigned: filters.unassigned ? undefined : "1" })
+            }
+          >
+            Unassigned
+          </button>
           <h3>Original lead</h3>
           {options("owner", "Lead owner", data?.owners)}
           {options("handler", "Deal handler", data?.handlers)}
@@ -369,9 +395,17 @@ export function Projects() {
                 <tbody>
                   {data.rows.map((p) => {
                     const s = p.snapshot;
+                    const lines = deadlineLines(p, today);
+                    const urgent = lines.filter((line) => !line.upcoming);
+                    const shown = urgent.length ? urgent : lines.slice(0, 1);
                     return (
                       <tr
                         key={p.id}
+                        className={
+                          lines.some((x) => x.day < today)
+                            ? "pj-overdue"
+                            : undefined
+                        }
                         onClick={(e) => {
                           opener.current =
                             e.currentTarget.querySelector("button");
@@ -383,6 +417,17 @@ export function Projects() {
                             {p.delivery?.name ?? s.name}
                           </button>
                           <small>{s.companies.join(", ") || "—"}</small>
+                          {shown.map((x) => (
+                            <small
+                              className="pj-urgency"
+                              data-late={x.day < today}
+                              key={x.label}
+                            >
+                              {x.label}
+                              {x.count > 1 ? ` (+${x.count - 1})` : ""}
+                              {x.upcoming ? ` · ${formatShortDate(x.day)}` : ""}
+                            </small>
+                          ))}
                         </td>
                         <td data-title="Service / Value">
                           {s.service || "—"}
@@ -399,14 +444,6 @@ export function Projects() {
                           {p.delivery?.target
                             ? formatShortDate(p.delivery.target)
                             : "Not set"}
-                          {p.delivery?.target &&
-                            p.delivery.target < localDay() &&
-                            (p.delivery.lifecycle || "Ongoing") ===
-                              "Ongoing" && (
-                              <small style={{ color: "var(--danger)" }}>
-                                Overdue
-                              </small>
-                            )}
                         </td>
                         <td data-title="Converted">
                           {date(p.createdAt, true)}

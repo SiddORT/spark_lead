@@ -61,6 +61,7 @@ export const GetProjectsQueryParams = zod.object({
   deliveryOwner: zod.coerce.string().optional(),
   team: zod.coerce.string().optional(),
   lifecycle: zod.coerce.string().optional(),
+  urgency: zod.coerce.string().optional(),
   overdue: zod.coerce.string().optional(),
   unassigned: zod.coerce.string().optional(),
   today: zod.coerce.string().optional(),
@@ -69,6 +70,7 @@ export const GetProjectsQueryParams = zod.object({
 export const GetProjectsResponse = zod.object({
   rows: zod.array(
     zod.object({
+      activeFollowDates: zod.array(zod.string()).optional(),
       visitedStageIds: zod.array(zod.string()).optional(),
       initialization: zod
         .object({
@@ -175,7 +177,9 @@ export const GetDeliveryReadersResponse = zod.array(
 );
 
 export const GetDeliveryRemindersResponseItem = zod.object({
-  id: zod.string().uuid(),
+  id: zod.string(),
+  kind: zod.enum(["plannedStart", "target", "followUp"]),
+  held: zod.boolean(),
   projectId: zod.string().uuid(),
   date: zod.string(),
   time: zod.string(),
@@ -274,6 +278,7 @@ export const GetProjectParams = zod.object({
 });
 
 export const GetProjectResponse = zod.object({
+  activeFollowDates: zod.array(zod.string()).optional(),
   visitedStageIds: zod.array(zod.string()).optional(),
   initialization: zod
     .object({
@@ -415,6 +420,7 @@ export const SubmitProgressBody = zod.object({
 });
 
 export const SubmitProgressResponse = zod.object({
+  activeFollowDates: zod.array(zod.string()).optional(),
   visitedStageIds: zod.array(zod.string()).optional(),
   initialization: zod
     .object({

@@ -32,6 +32,7 @@ export * from "./getAccessRequestsParams";
 export * from "./getAccessRequestsStatus";
 export * from "./getDeliveryReaders200Item";
 export * from "./getDeliveryReminders200Item";
+export * from "./getDeliveryReminders200ItemKind";
 export * from "./getLinkedProject200";
 export * from "./getProjectDocuments200Item";
 export * from "./getProjectHistoryParams";

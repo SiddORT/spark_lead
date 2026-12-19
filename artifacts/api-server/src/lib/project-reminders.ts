@@ -1,3 +1,4 @@
+import { scheduleError } from "../../../../lib/api-zod/src/project-calendar";
 import type {
   Project,
   ProjectProgress,
@@ -9,7 +10,8 @@ import { type Tx } from "./conversion";
 import { ensure, readers, dateOnly, rights, terminal } from "./delivery";
 export const due = (r: Reminder) => `${r.date} ${r.time} · ${r.name}`;
 export function schedule(items: Reminder[], r: Reminder) {
-  dateOnly(r.date);
+  const problem = scheduleError(dateOnly(r.date));
+  ensure(!problem, problem);
   ensure(
     !r.time || /^([01]\d|2[0-3]):[0-5]\d$/.test(r.time),
     "Use a valid time.",

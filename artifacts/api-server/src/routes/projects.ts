@@ -1,3 +1,4 @@
+import { projectDay, nextDay } from "../../../../lib/api-zod/src/project-calendar";
 import { projectFiles } from "./project-files";
 import {
   recipients,
@@ -31,7 +32,6 @@ import { ProjectError, validId, type Tx } from "../lib/conversion";
 const router = Router();
 router.use(requireAuth);
 import {
-  dateOnly,
   access,
   edit,
   readers,
@@ -190,14 +190,33 @@ function pageNumber(value = 1) {
     throw new ProjectError("Invalid page.");
   return value;
 }
+// A single definition for the summary, filters and personal queue. Expand
+// dates only after applying record scope; never multiply paginated rows.
+const life = sql`coalesce(delivery->>'lifecycle','Ongoing')`;
+const obligations = sql`(
+  select 'plannedStart' kind, 'plannedStart' id, delivery->>'plannedStart' as due,
+    '' as clock, delivery->'owner'->>'id' recipient where nullif(delivery->>'actualStart','') is null
+  union all select 'target','target',delivery->>'target','',delivery->'owner'->>'id'
+  union all select 'followUp',r->>'id',r->>'date',coalesce(r->>'time',''),r->>'assignee'
+    from jsonb_array_elements(reminders) r where r->>'state'='Active'
+) obligation`;
+const applicable = sql`${life} in ('Ongoing','On Hold') and nullif(due,'') is not null`;
 router.get("/", async (req: AuthRequest, res) => {
   const q = api.GetProjectsQueryParams.parse(req.query),
     page = pageNumber(q.page),
     size = pageNumber(q.size ?? 10);
   if (size > 100) throw new ProjectError("Page too large.");
-  const life = sql`coalesce(delivery->>'lifecycle','Ongoing')`;
-  const overdue = sql`(${life}='Ongoing' and delivery->>'target'<${q.today ? dateOnly(q.today) : new Date().toISOString().slice(0, 10)})`;
+  // Never trust a caller-provided date as the reporting clock.
+  const today = projectDay();
+  const hasDue = (condition: SQL) => sql`exists(select from ${obligations} where ${applicable} and ${condition})`;
+  const overdue = hasDue(sql`due < ${today}`);
   const filters: SQL[] = [sql`true`];
+  if (q.urgency) {
+    ensure(['today','tomorrow','plannedStart','target','followUp'].includes(q.urgency), 'Invalid deadline filter.');
+    filters.push(hasDue(q.urgency === 'today' || q.urgency === 'tomorrow'
+      ? sql`due = ${q.urgency === 'today' ? today : nextDay(today)}`
+      : sql`due < ${today} and kind = ${q.urgency}`));
+  }
   if (q.deliveryOwner)
     filters.push(sql`delivery->'owner'->>'id'=${q.deliveryOwner}`);
   if (q.team)
@@ -235,7 +254,8 @@ router.get("/", async (req: AuthRequest, res) => {
  select (select count(*)::int from filtered) total,
  (select json_build_object('ongoing',count(*) filter(where ${life}='Ongoing'),'completed',count(*) filter(where ${life}='Completed'),'held',count(*) filter(where ${life}='On Hold'),'overdue',count(*) filter(where ${overdue}),'unassigned',count(*) filter(where delivery->'owner' is null)) from filtered) summary,
  (select coalesce(jsonb_agg(person),'[]') from (select distinct on (person->>'id') person from visible cross join lateral jsonb_array_elements(coalesce(delivery->'team','[]')||jsonb_build_array(delivery->'owner')) person where person->>'id' is not null order by person->>'id',updated_at desc) names) people,
- coalesce((select json_agg(r) from (select id,delivery,lead_id "leadId",stage_id "stageId",status_id "statusId",revision,created_at "createdAt",updated_at "updatedAt",snapshot,false "canViewLead" from filtered order by ${order} ${q.direction === "asc" ? sql`asc` : sql`desc`},id limit ${size} offset ${(page - 1) * size})r),'[]') as rows,
+ coalesce((select json_agg(r) from (select id,delivery,
+    array(select due from ${obligations} where ${applicable} and kind='followUp' order by due) "activeFollowDates",lead_id "leadId",stage_id "stageId",status_id "statusId",revision,created_at "createdAt",updated_at "updatedAt",snapshot,false "canViewLead" from filtered order by ${order} ${q.direction === "asc" ? sql`asc` : sql`desc`},id limit ${size} offset ${(page - 1) * size})r),'[]') as rows,
  array(select distinct jsonb_array_elements_text(snapshot->'companies') from visible order by 1) companies,
  ${sql.join(
    ["service", "owner", "handler"].map(
@@ -303,10 +323,18 @@ async function readProject(tx: Tx, user: JwtPayload, id: string, lock = false) {
 }
 router.get("/reminders", async (req: AuthRequest, res) => {
   const user = req.user!;
-  const result = await db.execute(
-    sql`select projects.id as "projectId",coalesce(delivery->>'name',snapshot->>'name') as name,r->>'date' as date,r->>'time' as time,r->>'id' as id from projects cross join lateral jsonb_array_elements(reminders) r where ${access(user)} and r->>'assignee'=${user.userId} and r->>'state'='Active' order by date,time`,
-  );
-  res.json(result.rows);
+  const tomorrow = nextDay(projectDay());
+  const {rows: [result]} = await db.execute(sql`
+    with visible as (select id, revision, delivery, reminders, snapshot->>'name' original from projects where ${access(user)})
+    select (select md5(string_agg(id::text||':'||revision,',' order by id)) from visible) version,
+      coalesce((select json_agg(n order by n.date,n.time,n."projectId",n.id) from (
+        select v.id "projectId",coalesce(delivery->>'name',original) name, due as date,
+          clock as time, obligation.id, kind, ${life}='On Hold' held
+        from visible v cross join lateral ${obligations}
+        where ${applicable} and recipient=${user.userId} and due <= ${tomorrow}
+      ) n),'[]') items`);
+  res.set("X-Project-Version", String(result.version || 'empty'));
+  res.json(api.GetDeliveryRemindersResponse.parse(result.items));
 });
 router.get(
   "/:id/recipients",
@@ -337,6 +365,7 @@ router.post(
         409,
       );
       const before = due(r);
+      const previousRecipient = r.assignee;
       const context = await reminderContext(tx, p.id, [r]);
       ensure(
         ["Completed", "Cancelled", "Rescheduled"].includes(b.action),
@@ -355,7 +384,7 @@ router.post(
           name: person.name,
         });
         schedule(p.reminders!, r);
-        ensure(due(r) !== before, "Change the date, time or recipient.");
+        ensure(r.assignee !== previousRecipient || due(r) !== before, "Change the date, time or recipient.");
       } else r.state = b.action;
       await record(
         tx,

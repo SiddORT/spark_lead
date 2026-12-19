@@ -6,7 +6,12 @@ export function useDelivery() {
   const { token, hasPermission } = useAuth(),
     cache = useQueryClient();
   const can = (action: string) => hasPermission("projects", action);
-  async function request(path: string, method = "GET", body?: unknown) {
+  async function request(
+    path: string,
+    method = "GET",
+    body?: unknown,
+    inspect?: (response: Response) => void,
+  ) {
     const binary = body instanceof File;
     const res = await fetch(`${import.meta.env.BASE_URL}api/projects/${path}`, {
       method,
@@ -17,10 +22,18 @@ export function useDelivery() {
           : "application/json",
       },
       body: binary ? body : JSON.stringify(body),
-    }).catch(error => { throw Error(failureMessage(error)); });
+    }).catch((error) => {
+      throw Error(failureMessage(error));
+    });
     const json = await res.json().catch(() => null);
     if (!res.ok || !json)
-      throw Error(responseMessage(res.status, json, "access or change this project"));
+      throw Object.assign(
+        Error(
+          responseMessage(res.status, json, "access or change this project"),
+        ),
+        { status: res.status },
+      );
+    inspect?.(res);
     return json;
   }
   const refresh = () =>
@@ -36,10 +49,4 @@ export function usePeople(enabled: boolean) {
     queryFn: () => request("people"),
     enabled,
   });
-}
-export function localDay() {
-  const now = new Date();
-  return new Date(+now - now.getTimezoneOffset() * 60000)
-    .toISOString()
-    .slice(0, 10);
 }

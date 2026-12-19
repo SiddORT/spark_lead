@@ -3,7 +3,8 @@ import type { Project, ProjectStep } from "@workspace/api-client-react";
 import { Pencil, X } from "lucide-react";
 import { toast } from "sonner";
 import { formatShortDate } from "@/lib/utils";
-import { useDelivery, usePeople, type Person, localDay } from "./data";
+import { useDelivery, usePeople, type Person } from "./data";
+import { useProjectDay, urgency, deadlineLines } from "./deadlines";
 export const isTerminal = (x?: string) =>
   ["Completed", "Cancelled", "Terminated"].includes(x || "");
 const dates = {
@@ -245,15 +246,18 @@ export function Details({
   p,
   steps,
   Fields,
+  reminderId,
   money,
   date,
 }: {
   p: Project;
   steps: ProjectStep[];
+  reminderId?: string;
   Fields: React.ComponentType<{ items: Record<string, string | null> }>;
   money: (v: string | null) => string;
   date: (v: string) => string;
 }) {
+  const today = useProjectDay();
   const [editing, toggle] = useState(false),
     { can } = useDelivery(),
     d = p.delivery || {},
@@ -303,20 +307,51 @@ export function Details({
               "Team members": d.team?.map((x) => x.name).join(", ") || "None",
             }}
           />
-          <h3>
-            Project dates{" "}
-            {life === "Ongoing" && d.target && d.target < localDay() && (
-              <span style={{ color: "var(--danger)" }}> · Overdue</span>
-            )}
-          </h3>
-          <Fields
-            items={Object.fromEntries(
-              keys.map((k) => [
-                dates[k],
-                d[k] ? formatShortDate(d[k]!) : "Not set",
-              ]),
-            )}
-          />
+          <h3>Project dates</h3>
+          <dl className="pj-grid">
+            {keys.map((k) => {
+              const selected = k === reminderId;
+              const state =
+                k === "plannedStart" && d.actualStart ? "Completed" : life;
+              const label =
+                d[k] && (k === "plannedStart" || k === "target")
+                  ? urgency(d[k], today, state)
+                  : "";
+              return (
+                <div
+                  key={k}
+                  data-selected-reminder={selected || undefined}
+                  tabIndex={selected ? -1 : undefined}
+                >
+                  <dt>{dates[k]}</dt>
+                  <dd>
+                    {d[k] ? formatShortDate(d[k]) : "Not set"}
+                    {label && (
+                      <small
+                        className="pj-urgency"
+                        data-late={label.endsWith("overdue")}
+                      >
+                        {label}
+                      </small>
+                    )}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+          {deadlineLines(p, today)
+            .filter((x) => x.kind === "followUp")
+            .map((x) => (
+              <small
+                key={x.label}
+                className="pj-urgency"
+                data-late={x.day < today}
+              >
+                {x.label}
+                {x.count > 1 ? ` (+${x.count - 1})` : ""} ·{" "}
+                {formatShortDate(x.day)}
+              </small>
+            ))}
         </>
       )}
       <h3>Client information</h3>

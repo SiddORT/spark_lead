@@ -949,3 +949,25 @@ body:has(.pj-panel) [data-radix-portal] {
   scroll-margin: 12px;
 }
 .pj-panel [data-selected-reminder]:focus-visible {outline:2px solid var(--teal);outline-offset:3px}
+
+/* Urgency supplements, rather than replaces, lifecycle and stage. */
+.pj-table .data-table tr.pj-overdue td,
+.pj-panel fieldset.pj-overdue {
+  background: color-mix(in srgb, var(--danger) 6%, transparent);
+}
+.pj-table .data-table tr.pj-overdue:hover td {
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+.pj-panel .pj-urgency, .pj-table td small.pj-urgency {
+  display: block;
+  color: var(--text-secondary);
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.pj-urgency[data-late="true"] { color: #ff9090 !important; }
+[data-theme="light"] .pj-urgency[data-late="true"] { color: #ac3030 !important; }

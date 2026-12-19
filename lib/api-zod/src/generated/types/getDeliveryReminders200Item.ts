@@ -5,9 +5,12 @@
  * Spark Lead Hub API
  * OpenAPI spec version: 0.1.0
  */
+import type { GetDeliveryReminders200ItemKind } from "./getDeliveryReminders200ItemKind";
 
 export type GetDeliveryReminders200Item = {
   id: string;
+  kind: GetDeliveryReminders200ItemKind;
+  held: boolean;
   projectId: string;
   date: string;
   time: string;

@@ -11,6 +11,7 @@ import type { ProjectRemindersItem } from "./projectRemindersItem";
 import type { ProjectSnapshot } from "./projectSnapshot";
 
 export interface Project {
+  activeFollowDates?: string[];
   visitedStageIds?: string[];
   initialization?: ProjectInitialization;
   id: string;

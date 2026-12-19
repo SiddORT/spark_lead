@@ -1,3 +1,4 @@
+import { scheduleError, urgency, useProjectDay } from "./deadlines";
 import { ExpandableText } from "../expandable-text";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -11,12 +12,24 @@ export function Schedule({
   value,
   set,
   rescheduling = false,
+  invalid,
+  setInvalid,
 }: {
   p: Project;
   value: ProjectProgress;
   set: (v: ProjectProgress) => void;
   rescheduling?: boolean;
+  invalid: boolean;
+  setInvalid: (v: boolean) => void;
 }) {
+  const today = useProjectDay();
+  const issue = invalid
+    ? "Enter a valid calendar date."
+    : value.followDate
+      ? scheduleError(value.followDate, today)
+      : rescheduling
+        ? "Select a follow-up date."
+        : "";
   const { request } = useDelivery(),
     change = (patch: Partial<ProjectProgress>) =>
       set({ ...value, ...patch, requestId: crypto.randomUUID() });
@@ -29,20 +42,31 @@ export function Schedule({
     <>
       <div className="pj-grid">
         <label>
-          Next follow-up
+          Next follow-up {rescheduling ? "*" : "(optional)"} · IST
           <input
             className="field-input"
             type="date"
+            min={today}
+            required={rescheduling}
+            aria-invalid={!!issue}
+            onInput={(e) => setInvalid(e.currentTarget.validity.badInput)}
             value={value.followDate || ""}
             onChange={(e) =>
               change({
                 followDate: e.target.value,
-                ...(!rescheduling && !e.target.value
+                ...(!rescheduling &&
+                !e.target.value &&
+                !e.target.validity.badInput
                   ? { assignedTo: undefined, followTime: undefined }
                   : {}),
               })
             }
           />
+          {issue && (
+            <span className="pj-urgency" data-late="true" role="alert">
+              {issue}
+            </span>
+          )}
         </label>
         <label>
           Time (optional)
@@ -60,7 +84,7 @@ export function Schedule({
           <p role="alert">Unable to load recipients</p>
         ) : (
           <People
-            label="Follow-up assigned to"
+            label="Follow-up assigned to *"
             choices={q.data || []}
             value={value.assignedTo || ""}
             change={(assignedTo) => change({ assignedTo })}
@@ -76,6 +100,8 @@ export function Reminders({
   p: Project;
   reminderId?: string;
 }) {
+  const today = useProjectDay();
+  const [invalid, setInvalid] = useState(false);
   const { request, refresh, can } = useDelivery(),
     [form, set] = useState<ProjectProgress>(),
     [busy, wait] = useState(false),
@@ -121,7 +147,7 @@ export function Reminders({
         .map((r) => (
           <fieldset
             disabled={busy}
-            className="pj-box pj-stack"
+            className={`pj-box pj-stack ${r.date < today ? "pj-overdue" : ""}`}
             key={r.id}
             data-selected-reminder={r.id === reminderId ? true : undefined}
             tabIndex={r.id === reminderId ? -1 : undefined}
@@ -130,14 +156,29 @@ export function Reminders({
             <strong>
               Follow-up · {formatShortDate(r.date)} {r.time} · {r.name}
             </strong>
+            <span className="pj-urgency" data-late={r.date < today}>
+              {urgency(r.date, today)}
+            </span>
             {r.note && <ExpandableText text={r.note} />}
             {can("manage_followups") &&
               (form && id === r.id ? (
                 <>
-                  <Schedule p={p} value={form} set={set} rescheduling />
+                  <Schedule
+                    p={p}
+                    value={form}
+                    set={set}
+                    invalid={invalid}
+                    setInvalid={setInvalid}
+                    rescheduling
+                  />
                   <button
                     className="btn btn-primary"
-                    disabled={!form.followDate || !form.assignedTo}
+                    disabled={
+                      invalid ||
+                      !form.followDate ||
+                      !!scheduleError(form.followDate, today) ||
+                      !form.assignedTo
+                    }
                     onClick={() => act(r.id, "Rescheduled")}
                   >
                     Save schedule
@@ -157,6 +198,7 @@ export function Reminders({
                   <button
                     className="pj-link"
                     onClick={() => {
+                      setInvalid(false);
                       select(r.id);
                       set({
                         revision: p.revision,

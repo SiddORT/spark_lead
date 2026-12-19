@@ -2,6 +2,7 @@ import { failureMessage } from "@/lib/feedback";
 import { ExpandableText } from "../expandable-text";
 import { Files, TimelineFile } from "./files";
 import { Folder } from "lucide-react";
+import { useProjectDay, scheduleError } from "./deadlines";
 import { Schedule, Reminders } from "./reminders";
 import { useState, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -176,21 +177,49 @@ export function ProjectPanel({
   const {
     data: cached,
     isError,
+    error: loadError,
     isFetching,
   } = useGetProject(id, {
-    query: { queryKey: getGetProjectQueryKey(id), staleTime: 0 },
+    query: {
+      queryKey: getGetProjectQueryKey(id),
+      staleTime: 0,
+      gcTime: 0,
+      retry: false,
+    },
   });
   const p = isError ? undefined : cached;
   const { hasPermission } = useAuth();
+  const dateReminder = reminderId === "plannedStart" || reminderId === "target";
   const [tab, set] = useState(
-    reminderId ||
-      new URLSearchParams(window.location.search).get("tab") === "update"
-      ? 1
-      : 0,
+    dateReminder
+      ? 0
+      : reminderId ||
+          new URLSearchParams(window.location.search).get("tab") === "update"
+        ? 1
+        : 0,
   );
   const [draft, setDraft] = useState<Draft | null>(null);
   const source = useRef<HTMLButtonElement>(null);
   const returning = useRef(false);
+  const cache = useQueryClient();
+  useEffect(() => {
+    if (
+      ![403, 404].includes(
+        (loadError as { status?: number } | null)?.status ?? 0,
+      )
+    )
+      return;
+    setDraft(null);
+    cache.removeQueries({
+      predicate: (q) =>
+        String(q.queryKey[0]).startsWith(`/api/projects/${id}`) ||
+        (q.queryKey[0] === "/api/projects/recipients" && q.queryKey[1] === id),
+    });
+    void cache.invalidateQueries({ queryKey: getGetProjectsQueryKey() });
+    void cache.invalidateQueries({ queryKey: ["/api/projects/reminders"] });
+    toast.error("This project is no longer available.");
+    close();
+  }, [loadError, id, cache]);
   const s = p?.snapshot;
   useEffect(() => {
     const shell = document.querySelector<HTMLElement>(".app-shell");
@@ -205,16 +234,23 @@ export function ProjectPanel({
     document.querySelector(".pj-body")?.scrollTo(0, 0);
   }, [tab]);
   const visibleTabs = [0, 1];
-  if (hasPermission('projects','timeline')) visibleTabs.push(2);
-  if (['view_files','upload_files','delete_files'].some(a => hasPermission('projects',a))) visibleTabs.push(3);
+  if (hasPermission("projects", "timeline")) visibleTabs.push(2);
+  if (
+    ["view_files", "upload_files", "delete_files"].some((a) =>
+      hasPermission("projects", a),
+    )
+  )
+    visibleTabs.push(3);
   const allowedTab = visibleTabs.includes(tab);
-  useEffect(() => { if (!allowedTab) set(0); }, [allowedTab]);
+  useEffect(() => {
+    if (!allowedTab) set(0);
+  }, [allowedTab]);
   const focused = useRef(false);
   useEffect(() => {
     if (
       !reminderId ||
       !p ||
-      tab !== 1 ||
+      tab !== (dateReminder ? 0 : 1) ||
       suspended ||
       focused.current ||
       isFetching
@@ -315,8 +351,13 @@ export function ProjectPanel({
                       onKeyDown={(e) => {
                         const next = (
                           {
-                            ArrowRight: visibleTabs[(pos + 1) % visibleTabs.length],
-                            ArrowLeft: visibleTabs[(pos + visibleTabs.length - 1) % visibleTabs.length],
+                            ArrowRight:
+                              visibleTabs[(pos + 1) % visibleTabs.length],
+                            ArrowLeft:
+                              visibleTabs[
+                                (pos + visibleTabs.length - 1) %
+                                  visibleTabs.length
+                              ],
                             Home: 0,
                             End: visibleTabs[visibleTabs.length - 1],
                           } as Record<string, number>
@@ -345,6 +386,7 @@ export function ProjectPanel({
               {tab === 0 && (
                 <div className="pj-stack">
                   <Details
+                    reminderId={dateReminder ? reminderId : undefined}
                     p={p}
                     steps={steps}
                     Fields={Fields}
@@ -362,7 +404,7 @@ export function ProjectPanel({
                   p={p}
                   steps={steps}
                   active={tab === 1}
-                  reminderId={reminderId}
+                  reminderId={dateReminder ? undefined : reminderId}
                   draft={draft}
                   set={setDraft}
                 />
@@ -412,8 +454,12 @@ function Update({
     note: "",
     requestId: "",
   };
+  const today = useProjectDay();
+  const [invalidDate, setInvalidDate] = useState(false);
   const [error, fail] = useState("");
-  useEffect(() => { fail(""); }, [d.requestId]);
+  useEffect(() => {
+    fail("");
+  }, [d.requestId]);
   const stale = d.revision !== p.revision;
   function submit() {
     save.mutate(
@@ -441,7 +487,7 @@ function Update({
           toast.success("Project updated");
         },
         onError: (e: any) => {
-          fail(failureMessage(e,"update this project"));
+          fail(failureMessage(e, "update this project"));
           cache.invalidateQueries({ queryKey: getGetProjectQueryKey(p.id) });
         },
       },
@@ -450,13 +496,14 @@ function Update({
   const locked = isTerminal(p.delivery?.lifecycle);
   const next = steps.find((x) => x.id === d.statusId)?.lifecycle || "Ongoing";
   const can = (a: string) => hasPermission("projects", a);
-  const lifecycleAction = (state: string) => (
-    {
-      Completed: "complete",
-      Cancelled: "cancel",
-      Terminated: "terminate",
-    } as Record<string, string>
-  )[state];
+  const lifecycleAction = (state: string) =>
+    (
+      ({
+        Completed: "complete",
+        Cancelled: "cancel",
+        Terminated: "terminate",
+      }) as Record<string, string>
+    )[state];
   const needed = lifecycleAction(next);
   const stages = steps.filter((s) => !s.stageId),
     statuses = steps.filter((s) => s.stageId && s.stageId === d.stageId);
@@ -512,20 +559,26 @@ function Update({
                       <option value="" disabled={!i && !!p.stageId}>
                         Unassigned
                       </option>
-                      {options.filter(t => {
-                        const action = lifecycleAction(t.lifecycle || "Ongoing");
-                        return !i || !action || can(action) || t.id === p.statusId;
-                      }).map((t) => (
-                        <option
-                          disabled={
-                            !!d.reopen && i === 1 && t.lifecycle !== "Ongoing"
-                          }
-                          key={t.id}
-                          value={t.id}
-                        >
-                          {t.name}
-                        </option>
-                      ))}
+                      {options
+                        .filter((t) => {
+                          const action = lifecycleAction(
+                            t.lifecycle || "Ongoing",
+                          );
+                          return (
+                            !i || !action || can(action) || t.id === p.statusId
+                          );
+                        })
+                        .map((t) => (
+                          <option
+                            disabled={
+                              !!d.reopen && i === 1 && t.lifecycle !== "Ongoing"
+                            }
+                            key={t.id}
+                            value={t.id}
+                          >
+                            {t.name}
+                          </option>
+                        ))}
                     </select>
                   </div>
                 </label>
@@ -582,7 +635,13 @@ function Update({
             </button>
           )}
           {!needed && can("manage_followups") && (
-            <Schedule p={p} value={d} set={set} />
+            <Schedule
+              p={p}
+              value={d}
+              set={set}
+              invalid={invalidDate}
+              setInvalid={setInvalidDate}
+            />
           )}
           <textarea
             disabled={!can("update")}
@@ -615,6 +674,13 @@ function Update({
             className="btn btn-primary"
             disabled={
               stale ||
+              (!needed &&
+                can("manage_followups") &&
+                (invalidDate ||
+                  !!(
+                    d.followDate &&
+                    (scheduleError(d.followDate, today) || !d.assignedTo)
+                  ))) ||
               !!(needed && !can(needed)) ||
               save.isPending ||
               (!d.followDate &&
