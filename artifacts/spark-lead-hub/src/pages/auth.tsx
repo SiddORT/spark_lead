@@ -20,6 +20,12 @@ export function AuthPage() {
   const [btnActive, setBtnActive] = useState(false);
 
   const isLight = theme === "light";
+  const reason = new URLSearchParams(window.location.search).get("reason");
+  const notice = reason === "inactivity"
+    ? "You were signed out after 15 minutes of inactivity. Sign in again to continue."
+    : reason === "expired"
+      ? "Your session expired. Sign in again to continue."
+      : null;
 
   useEffect(() => {
     if (!authLoading && token) setLocation("/");
@@ -175,6 +181,11 @@ export function AuthPage() {
             Welcome back
           </h1>
 
+          {!error && notice && (
+            <p role="status" style={{ margin: "0 0 18px", fontSize: 14, lineHeight: 1.5, color: isLight ? "#334155" : "#cbd5e1" }}>
+              {notice}
+            </p>
+          )}
           {error && (
             <div style={{
               marginBottom: 20,

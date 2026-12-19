@@ -1368,6 +1368,10 @@ export function LeadDetailSheet({
   const { data: pipelineStages = [] }  = usePipelineStages();
   const [activeTab, setActiveTab]      = useState<"details" | "notes" | "timeline" | "documents">("details");
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const canDelete = hasPermission("leads", "delete");
+  useEffect(() => {
+    if (!canDelete) setConfirmingDelete(false);
+  }, [canDelete]);
   const bodyRef = useRef<HTMLDivElement>(null);
 
   const panelRef = useRef<HTMLDivElement>(null);

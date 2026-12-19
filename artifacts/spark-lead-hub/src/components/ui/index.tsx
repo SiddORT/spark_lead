@@ -123,11 +123,39 @@ export const TabsContent = ({ value, className, children }: React.HTMLAttributes
 };
 
 export const Dialog = ({ open, onOpenChange, children, size }: { open: boolean, onOpenChange: (open: boolean) => void, children: React.ReactNode, size?: "default" | "lg" | "xl" }) => {
+  const panel = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (!open) return;
+    const trigger = document.activeElement;
+    const target = panel.current?.querySelector<HTMLElement>("input:not(:disabled), textarea:not(:disabled), button:not(:disabled)");
+    (target ?? panel.current)?.focus();
+    return () => {
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
+    };
+  }, [open]);
   if (!open) return null;
   const sizeClass = size === "lg" ? " modal-lg" : size === "xl" ? " modal-xl" : "";
   return (
     <div className="modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) onOpenChange(false); }}>
-      <div className={`modal${sizeClass}`} onClick={(e) => e.stopPropagation()}>
+      <div ref={panel} role="dialog" aria-modal="true" tabIndex={-1}
+        className={`modal${sizeClass}`} onClick={(e) => e.stopPropagation()}
+        onKeyDown={event => {
+          if (event.defaultPrevented || event.nativeEvent.isComposing) return;
+          if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+            onOpenChange(false);
+          } else if (event.key === "Tab") {
+            const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+              'button:enabled, input:enabled, select:enabled, textarea:enabled, a[href], [tabindex="0"]'
+            )).filter(el => el.getClientRects().length);
+            const first = items[0], last = items[items.length - 1];
+            if (!first || event.target === (event.shiftKey ? first : last)) {
+              event.preventDefault();
+              (event.shiftKey ? last : first)?.focus();
+            }
+          }
+        }}>
         {children}
       </div>
     </div>

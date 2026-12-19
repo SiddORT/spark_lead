@@ -1,7 +1,7 @@
 import { clearLeadDraft } from "@/lib/new-lead-draft";
 import { Timer } from "lucide-react";
 import * as apiKeys from "@workspace/api-client-react";
-import { useEffect, useRef, useCallback, useState, ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useCallback, useState, ReactNode } from "react";
 import { useGetMe, setUnauthorizedHandler } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
@@ -52,6 +52,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Permissions are returned directly by /api/auth/me — no separate API call needed.
   // getPermissionsForRole returns a nested map: { resource: { action: boolean } }
   const permissions = (user as any)?.permissions as PermissionMap | undefined;
+
+  // A role can lose record scope while retaining module read permission.
+  // Unmount open panels before a different role can consume the old cache.
+  const scope = user ? `${user.id}:${user.role}` : null;
+  const [loadedScope, setLoadedScope] = useState(scope);
+  const changingRole = !!loadedScope && !!scope && scope !== loadedScope;
+  useLayoutEffect(() => {
+    if (changingRole) {
+      queryClient.removeQueries({
+        predicate: query => query.queryKey[0] !== apiKeys.getGetMeQueryKey()[0],
+      });
+    }
+    setLoadedScope(scope);
+  }, [changingRole, scope, queryClient]);
 
   // ── Instant permission sync ──────────────────────────────────────────────
   // When the admin panel saves a permission toggle it fires:
@@ -365,7 +379,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       role: user?.role, permissions, hasPermission, refreshPermissions,
       isWhitelisted: user?.isWhitelisted, signOut
     }}>
-      {children}
+      {!changingRole && children}
 
       {/* ── Session timeout warning popup ── */}
       {showWarning && !!token && (
