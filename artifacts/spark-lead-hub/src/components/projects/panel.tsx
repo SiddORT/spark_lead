@@ -160,24 +160,29 @@ function Progress({ p, steps }: Context) {
 export function ProjectPanel({
   id,
   suspended,
-  fromReminder,
+  reminderId,
   steps,
   close,
   viewLead,
 }: {
   id: string;
   suspended: boolean;
-  fromReminder?: boolean;
+  reminderId?: string;
   steps: ProjectStep[];
   close: () => void;
   viewLead: (id: string) => void;
 }) {
-  const { data: p, isError } = useGetProject(id, {
+  const {
+    data: cached,
+    isError,
+    isFetching,
+  } = useGetProject(id, {
     query: { queryKey: getGetProjectQueryKey(id), staleTime: 0 },
   });
+  const p = isError ? undefined : cached;
   const { hasPermission } = useAuth();
   const [tab, set] = useState(
-    fromReminder ||
+    reminderId ||
       new URLSearchParams(window.location.search).get("tab") === "update"
       ? 1
       : 0,
@@ -198,6 +203,28 @@ export function ProjectPanel({
   useEffect(() => {
     document.querySelector(".pj-body")?.scrollTo(0, 0);
   }, [tab]);
+  const focused = useRef(false);
+  useEffect(() => {
+    if (
+      !reminderId ||
+      !p ||
+      tab !== 1 ||
+      suspended ||
+      focused.current ||
+      isFetching
+    )
+      return;
+    const frame = requestAnimationFrame(() => {
+      const target = document.querySelector<HTMLElement>(
+        ".pj-panel [data-selected-reminder]",
+      );
+      if (!target) return;
+      focused.current = true;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "center", behavior: "instant" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [p, reminderId, tab, suspended, isFetching]);
   if (suspended) return null;
   return (
     <Sheet open onOpenChange={(o) => !o && close()}>
@@ -327,6 +354,7 @@ export function ProjectPanel({
                   p={p}
                   steps={steps}
                   active={tab === 1}
+                  reminderId={reminderId}
                   draft={draft}
                   set={setDraft}
                 />
@@ -350,10 +378,12 @@ function Update({
   p,
   steps,
   active,
+  reminderId,
   draft,
   set,
 }: Context & {
   active: boolean;
+  reminderId?: string;
   draft: Draft | null;
   set: (v: Draft | null) => void;
 }) {
@@ -591,7 +621,7 @@ function Update({
           </button>
         </fieldset>
       )}
-      {active && <Reminders p={p} />}
+      {active && <Reminders p={p} reminderId={reminderId} />}
       {active && can("timeline") && <Events p={p} />}
     </div>
   );

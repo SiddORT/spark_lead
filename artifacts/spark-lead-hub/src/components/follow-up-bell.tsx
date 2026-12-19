@@ -17,8 +17,8 @@ import {
   ArrowRight,
   type LucideIcon,
 } from "lucide-react";
-import { useGetLeads } from "@workspace/api-client-react";
-import { useUserMap } from "@/hooks/use-user-map";
+import { useAuth } from "./auth-provider";
+
 import { useLocation } from "wouter";
 import { formatShortDate } from "@/lib/utils";
 import { differenceInCalendarDays } from "date-fns";
@@ -76,16 +76,17 @@ interface Props {
   onLeadClick: (id: string) => void;
 }
 
-export function FollowUpBell({ onLeadClick }: Props) {
-  const { resolveName } = useUserMap();
-  const { data: leads = [] } = useGetLeads();
-  return <ReminderPanel {...{ leads, resolveName, onLeadClick }} />;
+export function FollowUpBell(
+  props: Props & { leads: unknown[]; resolveName: (id: string) => string },
+) {
+  return <ReminderPanel {...props} />;
 }
-export function ProjectBell({
-  onSelect,
-}: {
-  onSelect: (id: string, trigger: HTMLButtonElement | null) => void;
-}) {
+type SelectReminder = (
+  projectId: string,
+  reminderId: string,
+  trigger: HTMLButtonElement | null,
+) => void;
+export function ProjectBell({ onSelect }: { onSelect: SelectReminder }) {
   return <ReminderPanel onSelect={onSelect} />;
 }
 function ReminderPanel({
@@ -94,7 +95,7 @@ function ReminderPanel({
   resolveName,
   leads = [],
 }: Partial<Props> & {
-  onSelect?: (id: string, trigger: HTMLButtonElement | null) => void;
+  onSelect?: SelectReminder;
   resolveName?: (id: string) => string;
   leads?: unknown[];
 }) {
@@ -104,6 +105,8 @@ function ReminderPanel({
   const sheet = useRef<HTMLDivElement>(null);
   const [, setLocation] = useLocation();
   const isMobile = useIsMobile();
+  const { user, hasPermission } = useAuth();
+  const showLeads = !onSelect && hasPermission("leads", "read");
   const { can, request } = useDelivery();
   const reminders = useQuery<
     {
@@ -114,14 +117,18 @@ function ReminderPanel({
       date: string;
     }[]
   >({
-    queryKey: ["/api/projects/reminders"],
+    queryKey: ["/api/projects/reminders", user?.id],
     queryFn: () => request("reminders"),
-    enabled: can("read"),
+    enabled: !!user?.id && can("read"),
+    retry: false,
+    notifyOnChangeProps: ["data", "isError", "isLoading", "dataUpdatedAt"],
     refetchInterval: 60000,
   });
   const projectItems =
     can("read") && !reminders.isError
-      ? (reminders.data || []).map((r) => ({
+      ? Array.from(
+          new Map((reminders.data || []).map((r) => [r.id, r])).values(),
+        ).map((r) => ({
           id: r.id,
           projectId: r.projectId,
           leadName: "Project · " + r.name,
@@ -129,7 +136,7 @@ function ReminderPanel({
           time: r.time,
         }))
       : [];
-  const enriched = [...projectItems, ...leads]
+  const enriched = [...projectItems, ...(showLeads ? leads : [])]
     .filter(
       (l: any) => !!l.activeFollowUpDate && !l.statusIsWon && !l.statusIsLost,
     )
@@ -292,20 +299,20 @@ function ReminderPanel({
             const status = item._status as Status;
             return (
               <button
-                key={item.id}
+                key={`${item.projectId ? "project" : "lead"}:${item.id}`}
                 onClick={() => {
                   trigger.current?.focus();
                   item.projectId
                     ? onSelect
-                      ? onSelect(item.projectId, trigger.current)
+                      ? onSelect(item.projectId, item.id, trigger.current)
                       : setLocation(
-                          `/projects?project=${item.projectId}&tab=update`,
+                          `/projects?project=${item.projectId}&tab=update&reminder=${item.id}`,
                         )
                     : onLeadClick?.(item.id);
                   setOpen(false);
                 }}
                 className="bell-item"
-                aria-label={`${item.leadName}, ${STATUS_CFG[status].label}${item.activeFollowUpDate ? `, due ${formatShortDate(item.activeFollowUpDate)}` : ""}`}
+                aria-label={`${item.leadName}, ${STATUS_CFG[status].label}${item.activeFollowUpDate ? `, due ${formatShortDate(item.activeFollowUpDate)}` : ""}${item.time ? ", " + item.time : ""}`}
                 type="button"
               >
                 <span
@@ -352,7 +359,7 @@ function ReminderPanel({
       <div className="bell-divider" />
 
       {/* Footer */}
-      {!onSelect && (
+      {showLeads && (
         <div className="bell-footer">
           <button
             onClick={() => {
@@ -371,7 +378,11 @@ function ReminderPanel({
   );
 
   return (
-    <div className="bell-anchor" ref={ref} style={{ position: "relative", flexShrink: 0 }}>
+    <div
+      className="bell-anchor"
+      ref={ref}
+      style={{ position: "relative", flexShrink: 0 }}
+    >
       {/* ── Bell button ── */}
       <button
         onClick={() => {

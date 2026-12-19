@@ -119,3 +119,17 @@ mtime_ms = 1797665940832
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/b3d63a50-4496-4439-8567-3d4ecae71ac0/30699485-c262-43cf-933a-f49499112a39"
 storage_version_token = "1797665951872465"
 content_type = "text/html"
+
+[[outputs]]
+id = "VQtclmmlifleIK2qWw3mi"
+uri = "file://generated-artifacts/SparkLead-Notifications-and-Reporting.html"
+type = "html"
+title = "SparkLead — follow-up verification and reporting reconciliation"
+description = "Six-record comparison, calculation logic, event history, verified read-only SQL, regression results and nine browser screenshots."
+logical_id = "41796f64-d0ac-4538-b925-5b892fa9ec53"
+content_hash = "sha256:54757c4dcd0a50ae1a4264353d89f547edf2b6b5d38f68b958435416979a302d"
+size = 551328
+mtime_ms = 1797667282115
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/41796f64-d0ac-4538-b925-5b892fa9ec53/97a40b5c-de2b-46f4-8780-c35d0801d165"
+storage_version_token = "1797667293497161"
+content_type = "text/html"

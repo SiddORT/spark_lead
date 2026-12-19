@@ -550,7 +550,7 @@ export function Dashboard() {
           </h1>
           <p className="page-subtitle">Pipeline overview — filtered in real-time</p>
         </div>
-        <FollowUpBell onLeadClick={(id) => setSelectedLeadId(id)} />
+        <FollowUpBell leads={leads} resolveName={resolveName} onLeadClick={(id) => setSelectedLeadId(id)} />
       </div>
 
       {/* ── Permission revoked banner — renders instantly via live RBAC sync ── */}

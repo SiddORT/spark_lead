@@ -10,10 +10,12 @@ export function Schedule({
   p,
   value,
   set,
+  rescheduling = false,
 }: {
   p: Project;
   value: ProjectProgress;
   set: (v: ProjectProgress) => void;
+  rescheduling?: boolean;
 }) {
   const { request } = useDelivery(),
     change = (patch: Partial<ProjectProgress>) =>
@@ -35,8 +37,9 @@ export function Schedule({
             onChange={(e) =>
               change({
                 followDate: e.target.value,
-                assignedTo: undefined,
-                followTime: undefined,
+                ...(!rescheduling && !e.target.value
+                  ? { assignedTo: undefined, followTime: undefined }
+                  : {}),
               })
             }
           />
@@ -66,7 +69,13 @@ export function Schedule({
     </>
   );
 }
-export function Reminders({ p }: { p: Project }) {
+export function Reminders({
+  p,
+  reminderId,
+}: {
+  p: Project;
+  reminderId?: string;
+}) {
   const { request, refresh, can } = useDelivery(),
     [form, set] = useState<ProjectProgress>(),
     [busy, wait] = useState(false),
@@ -84,6 +93,7 @@ export function Reminders({ p }: { p: Project }) {
         time: form?.followTime || "",
         assignee: form?.assignedTo,
       });
+      if (rid === reminderId) markHandled(true);
       set(undefined);
       select("");
       toast.success("Follow-up " + action.toLowerCase());
@@ -94,12 +104,29 @@ export function Reminders({ p }: { p: Project }) {
       wait(false);
     }
   }
+  const [handled, markHandled] = useState(false);
   return (
     <>
+      {reminderId &&
+        !handled &&
+        !p.reminders?.some(
+          (r) => r.id === reminderId && r.state === "Active",
+        ) && (
+          <p role="status" tabIndex={-1} data-selected-reminder="true">
+            This follow-up is no longer active or available.
+          </p>
+        )}
       {p.reminders
         ?.filter((r) => r.state === "Active")
         .map((r) => (
-          <fieldset disabled={busy} className="pj-box pj-stack" key={r.id}>
+          <fieldset
+            disabled={busy}
+            className="pj-box pj-stack"
+            key={r.id}
+            data-selected-reminder={r.id === reminderId ? true : undefined}
+            tabIndex={r.id === reminderId ? -1 : undefined}
+            aria-label={`Follow-up ${formatShortDate(r.date)} ${r.time}`}
+          >
             <strong>
               Follow-up · {formatShortDate(r.date)} {r.time} · {r.name}
             </strong>
@@ -107,9 +134,10 @@ export function Reminders({ p }: { p: Project }) {
             {can("manage_followups") &&
               (form && id === r.id ? (
                 <>
-                  <Schedule p={p} value={form} set={set} />
+                  <Schedule p={p} value={form} set={set} rescheduling />
                   <button
                     className="btn btn-primary"
+                    disabled={!form.followDate || !form.assignedTo}
                     onClick={() => act(r.id, "Rescheduled")}
                   >
                     Save schedule

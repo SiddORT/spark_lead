@@ -36,7 +36,9 @@ export function Projects() {
     return () => clearTimeout(t);
   }, [search, filters.q]);
   const [expanded, toggle] = useState(false);
-  const [fromReminder, setFromReminder] = useState(false);
+  const [reminderId, setReminderId] = useState(
+    () => new URLSearchParams(window.location.search).get("reminder") || "",
+  );
   const anchor = useRef<HTMLButtonElement>(null),
     toolbar = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -165,9 +167,9 @@ export function Projects() {
           </p>
         </div>
         <ProjectBell
-          onSelect={(project, trigger) => {
+          onSelect={(project, reminder, trigger) => {
             opener.current = trigger;
-            setFromReminder(true);
+            setReminderId(reminder);
             select(project);
           }}
         />
@@ -439,12 +441,12 @@ export function Projects() {
       {id && (
         <ProjectPanel
           key={id}
-          fromReminder={fromReminder}
+          reminderId={reminderId}
           suspended={!!lead}
           id={id}
           steps={steps}
           close={() => {
-            setFromReminder(false);
+            setReminderId("");
             select("");
             if (window.location.search)
               window.history.replaceState(null, "", window.location.pathname);

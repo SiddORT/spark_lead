@@ -942,3 +942,10 @@ body:has(.pj-panel) [data-radix-portal] {
     scroll-snap-align: center;
   }
 }
+.pj-panel [data-selected-reminder] {
+  border: 1px solid var(--teal);
+  border-radius: 12px;
+  padding: 16px;
+  scroll-margin: 12px;
+}
+.pj-panel [data-selected-reminder]:focus-visible {outline:2px solid var(--teal);outline-offset:3px}
