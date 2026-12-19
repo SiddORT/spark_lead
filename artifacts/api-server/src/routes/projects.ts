@@ -21,16 +21,6 @@ import {
 import { ProjectError, validId, type Tx } from "../lib/conversion";
 const router = Router();
 router.use(requireAuth);
-// Recheck role changes for project access, including previously issued sessions.
-router.use(async (req: AuthRequest, _res, next) => {
-  const [role] = (
-    await db.execute(
-      sql`select role from user_roles where user_id=${req.user!.userId} limit 1`,
-    )
-  ).rows;
-  req.user!.role = String(role?.role ?? "member");
-  next();
-});
 const access = (user: JwtPayload) =>
   user.role === "admin"
     ? sql`true`
@@ -321,9 +311,15 @@ router.post(
           if (
             prior?.projectId === row.id &&
             prior.actorId === user.userId &&
-            prior.revision === revision + 1
-          )
-            return row;
+            prior.revision === revision + 1 && prior.note === note
+          ) {
+            // The audit stores the selected IDs even if a step was later renamed.
+            const [same] = await tx.select({ id: auditLogTable.id }).from(auditLogTable)
+              .where(and(eq(auditLogTable.resource, 'projects'), eq(auditLogTable.resourceId, row.id),
+                eq(auditLogTable.action, 'progress_update'),
+                sql`${auditLogTable.details}::jsonb @> ${JSON.stringify({requestId, stageId, statusId})}::jsonb`)).limit(1);
+            if (same) return row;
+          }
           throw conflict(
             "This project has changed. Review the latest progress before submitting again.",
           );

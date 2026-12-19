@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import {
   GitBranch, CircleDot, File, FileText, FileSpreadsheet, FileImage, FileVideo, FileAudio, FileArchive,
   Presentation, CloudUpload, Trash2, ExternalLink, Download, Loader2, FolderOpen,
@@ -74,31 +74,28 @@ interface DocumentsTabProps {
 
 function useLeadDocuments(leadId: string, token: string) {
   const [docs, setDocs] = useState<Document[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-
-  const fetchDocs = async () => {
-    setLoading(true);
-    try {
-      const res = await fetch(`${API_BASE}/leads/${leadId}/documents`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setDocs(data);
-      }
-    } finally {
-      setLoading(false);
-      setLoaded(true);
-    }
-  };
-
-  return { docs, setDocs, loading, loaded, fetchDocs };
+  const [state, setState] = useState<'loading'|'ready'|'error'>('loading');
+  const [retry, refresh] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    setState('loading');
+    fetch(`${API_BASE}/leads/${leadId}/documents`, {
+      signal: controller.signal, headers: { Authorization: `Bearer ${token}` },
+    }).then(async res => {
+      if (!res.ok) throw new Error();
+      const rows = await res.json();
+      if (controller.signal.aborted) return;
+      setDocs(rows);
+      setState('ready');
+    }).catch(() => { if (!controller.signal.aborted) setState('error'); });
+    return () => controller.abort();
+  }, [leadId, token, retry]);
+  return { docs, setDocs, state, retry: () => refresh(n => n+1) };
 }
 
 export function DocumentsTab({ leadId, leadStageName, leadStatusName, token }: DocumentsTabProps) {
   const canEdit = useAuth().hasPermission("leads", "update");
-  const { docs, setDocs, loading, loaded, fetchDocs } = useLeadDocuments(leadId, token);
+  const { docs, setDocs, state, retry } = useLeadDocuments(leadId, token);
   const [uploading, setUploading] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -109,11 +106,6 @@ export function DocumentsTab({ leadId, leadStageName, leadStatusName, token }: D
     queryClient.invalidateQueries({ queryKey: getGetLeadActivitiesQueryKey(leadId) });
     queryClient.invalidateQueries({ queryKey: [`/api/leads/${leadId}/documents`] });
   };
-
-  // Fetch on first render
-  if (!loaded && !loading) {
-    fetchDocs();
-  }
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -214,7 +206,7 @@ export function DocumentsTab({ leadId, leadStageName, leadStatusName, token }: D
     <div style={{ padding: "var(--sp-5)", display: "flex", flexDirection: "column", gap: "var(--sp-4)" }}>
 
       {/* Upload button */}
-      <div style={{ display: "flex", alignItems: "center", gap: "var(--sp-3)" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "var(--sp-3)" }}>
         <input
           ref={fileInputRef}
           type="file"
@@ -226,7 +218,7 @@ export function DocumentsTab({ leadId, leadStageName, leadStatusName, token }: D
         <button
           className="btn btn-primary btn-sm"
           onClick={() => fileInputRef.current?.click()}
-          disabled={!canEdit || uploading}
+          disabled={!canEdit || uploading || state !== "ready"}
           type="button"
           title="Upload files to this lead"
           style={{ display: "flex", alignItems: "center", gap: 6 }}
@@ -248,7 +240,9 @@ export function DocumentsTab({ leadId, leadStageName, leadStatusName, token }: D
       </div>
 
       {/* Document list */}
-      {loading && !loaded ? (
+      {state === 'error' ? (
+        <div role="alert">Cannot load documents. Check your access or <button className="btn btn-secondary" onClick={retry}>Retry</button></div>
+      ) : state === 'loading' ? (
         <div style={{ padding: "var(--sp-8)", textAlign: "center", color: "var(--text-muted)" }}>
           <Loader2 size={16} className="spin" style={{ marginBottom: 4 }} />
           <div>Loading documents…</div>
@@ -317,7 +311,7 @@ export function DocumentsTab({ leadId, leadStageName, leadStatusName, token }: D
                   </DocumentAction>
                   <button
                     className="docs-action-btn is-danger"
-                    onClick={() => handleDelete(doc.id)}
+                    onClick={() => { if (window.confirm(`Delete ${doc.fileName}?`)) handleDelete(doc.id); }}
                     disabled={!canEdit || deletingId === doc.id}
                     title="Delete Document"
                     aria-label={`Delete ${doc.fileName}`}

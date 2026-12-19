@@ -256,7 +256,7 @@ export function FollowUp() {
     if (quickFilter === "overdue" && !hasDropdownFilters) return "No overdue follow-ups found";
     if (quickFilter === "overdue" && hasDropdownFilters)  return "No overdue follow-ups match your filters";
     if (hasDropdownFilters) return "No leads match your filters";
-    return "No follow-ups due! 🎉";
+    return "No follow-ups due";
   }, [quickFilter, hasDropdownFilters]);
 
   const emptySubtitle = useMemo(() => {

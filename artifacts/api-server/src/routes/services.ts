@@ -117,7 +117,7 @@ router.delete("/:id", requireAuth, requirePermission("services", "delete"), asyn
   }
 });
 
-router.get("/:id/companies", requireAuth, async (req: AuthRequest, res) => {
+router.get("/:id/companies", requireAuth, requirePermission("services", "read"), async (req: AuthRequest, res) => {
   try {
     const companies = await db
       .select({ company: companiesTable })
@@ -142,7 +142,7 @@ router.get("/:id/companies", requireAuth, async (req: AuthRequest, res) => {
   }
 });
 
-router.put("/:id/companies", requireAuth, async (req: AuthRequest, res) => {
+router.put("/:id/companies", requireAuth, requirePermission("services", "update"), async (req: AuthRequest, res) => {
   try {
     const { companyIds } = req.body;
     if (!Array.isArray(companyIds)) {
@@ -150,17 +150,14 @@ router.put("/:id/companies", requireAuth, async (req: AuthRequest, res) => {
       return;
     }
 
-    await db.delete(companyServicesTable).where(eq(companyServicesTable.serviceId, req.params.id));
-
-    if (companyIds.length > 0) {
-      await db.insert(companyServicesTable).values(
-        companyIds.map((cId: string) => ({
-          id: uuidv4(),
-          serviceId: req.params.id,
-          companyId: cId,
-        }))
-      );
-    }
+    await db.transaction(async tx => {
+      await tx.delete(companyServicesTable).where(eq(companyServicesTable.serviceId, req.params.id));
+      if (companyIds.length) {
+        await tx.insert(companyServicesTable).values(companyIds.map((companyId: string) => ({
+          id: uuidv4(), serviceId: req.params.id, companyId,
+        })));
+      }
+    });
 
     res.json({ success: true, message: "Company links updated" });
   } catch (err) {

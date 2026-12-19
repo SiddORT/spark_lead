@@ -3,8 +3,8 @@ name: Notification bell panel layout
 description: Follow-Ups bell panel overlap reports — how to verify, and what "missing user row" actually means
 ---
 
-The Follow-Ups bell panel (dashboard header) is content-driven flex CSS (`bell-*` classes in the main app's index.css): 2-line clamped title, single-line ellipsis meta rows, fixed-height badge. Stress-tested (very long lead name + long handler name) on desktop dark/light and mobile bottom sheet — no overlap.
+A missing handler line can be correct. Test the actual bell row, not the corresponding dashboard table row, with enough metadata to exceed the list scroll limit.
 
-**Why:** Repeated bug reports claimed overlapping text "still broken"; reproduction with real stress data showed the layout was sound. A card showing no user line is data-driven — the user row only renders when the lead has a deal handler — not a layout bug.
+**Why:** The hosted browser can be a day behind India. A fixture due “today” there can disappear behind five older overdue items. A passing single-row hover does not check flex compression in a full list.
 
-**How to apply:** Before rewriting bell CSS on an overlap report, reproduce via the e2e testing subagent with a seeded long-name lead (login with the seed admin from the API server's seed.ts). Suspect stale browser cache or data-driven differences first.
+**How to apply:** Use a temporary fixture due before both local dates but newer than the other overdue dates. Verify its presence inside the panel before measuring hover, and include another fixture without a handler.

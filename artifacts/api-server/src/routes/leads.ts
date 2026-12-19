@@ -138,6 +138,15 @@ async function resolveActivitiesForEmail(
 
 const router = Router();
 
+// Apply the existing list visibility rule to exports and individual lead operations too.
+function leadScope({role, userId}: NonNullable<AuthRequest['user']>) {
+  const handler = eq(leadsTable.dealHandler, userId);
+  if (role === 'deal_handler') return handler;
+  if (role === 'manager' || role === 'lead_owner') return or(eq(leadsTable.leadOwner, userId), handler);
+  return undefined;
+}
+
+
 async function getLeadWithRelations(leadId: string) {
   const lead = await db
     .select()
@@ -256,7 +265,7 @@ function formatLead(lead: any) {
 
 router.get("/export/csv", requireAuth, requirePermission("leads", "export"), async (req: AuthRequest, res) => {
   try {
-    const leads = await db.select().from(leadsTable).orderBy(desc(leadsTable.createdAt));
+    const leads = await db.select().from(leadsTable).where(leadScope(req.user!)).orderBy(desc(leadsTable.createdAt));
 
     const headers = [
       "Lead Name", "Contact Email", "Phone", "Lead Type",
@@ -324,18 +333,7 @@ router.get("/export/csv", requireAuth, requirePermission("leads", "export"), asy
 
 router.get("/", requireAuth, requirePermission("leads", "read"), async (req: AuthRequest, res) => {
   try {
-    const role = req.user!.role;
-    const userId = req.user!.userId;
-
-    let leads = await db.select().from(leadsTable).orderBy(desc(leadsTable.createdAt));
-
-    if (role === "manager" || role === "lead_owner") {
-      leads = leads.filter(
-        (l) => l.leadOwner === userId || l.dealHandler === userId
-      );
-    } else if (role === "deal_handler") {
-      leads = leads.filter((l) => l.dealHandler === userId);
-    }
+    const leads = await db.select().from(leadsTable).where(leadScope(req.user!)).orderBy(desc(leadsTable.createdAt));
 
     // Fetch all pipeline stages/statuses once (batch for performance)
     const allStages = await db.select().from(pipelineStagesTable);
@@ -456,7 +454,19 @@ router.post("/", requireAuth, requirePermission("leads", "create"), async (req: 
   }
 });
 
-router.get("/:id", requireAuth, requirePermission("leads", "read"), async (req: AuthRequest, res) => {
+router.use("/:id", requireAuth, async (req: AuthRequest, res, next) => {
+  const scope = leadScope(req.user!);
+  if (!scope) return next();
+  const [visible] = await db.select({ id: leadsTable.id }).from(leadsTable)
+    .where(and(eq(leadsTable.id, req.params.id), scope));
+  if (!visible) {
+    res.status(404).json({ message: 'Lead not found' });
+    return;
+  }
+  next();
+});
+
+router.get("/:id", requirePermission("leads", "read"), async (req: AuthRequest, res) => {
   try {
     const lead = await getLeadWithRelations(req.params.id);
     if (!lead) {
@@ -470,14 +480,14 @@ router.get("/:id", requireAuth, requirePermission("leads", "read"), async (req: 
   }
 });
 
-router.patch("/:id", requireAuth, requirePermission("leads", "update"), async (req: AuthRequest, res) => {
+router.patch("/:id", requirePermission("leads", "update"), async (req: AuthRequest, res) => {
   try {
     const activities = await db.transaction(async (tx) => {
 
       const existing = await tx
         .select()
         .from(leadsTable)
-        .where(eq(leadsTable.id, req.params.id))
+        .where(and(eq(leadsTable.id, req.params.id), leadScope(req.user!)))
         .limit(1).for("update");
 
       if (!existing[0]) {
@@ -654,7 +664,7 @@ router.patch("/:id", requireAuth, requirePermission("leads", "update"), async (r
   }
 });
 
-router.delete("/:id", requireAuth, requirePermission("leads", "delete"), async (req: AuthRequest, res) => {
+router.delete("/:id", requirePermission("leads", "delete"), async (req: AuthRequest, res) => {
   try {
     const lead = await db.select().from(leadsTable).where(eq(leadsTable.id, req.params.id)).limit(1);
     if (!lead[0]) {
@@ -673,11 +683,13 @@ router.delete("/:id", requireAuth, requirePermission("leads", "delete"), async (
         details: { leadName: lead[0].leadName },
     });
 
-    await tx.delete(leadsTable).where(eq(leadsTable.id, req.params.id));
+    const removed = await tx.delete(leadsTable).where(and(eq(leadsTable.id, req.params.id), leadScope(req.user!))).returning({id: leadsTable.id});
+    if (!removed.length) throw new ProjectError('Lead not found', 404);
 
     });
     res.json({ success: true, message: "Lead deleted" });
   } catch (err) {
+    if (err instanceof ProjectError) return void res.status(err.status).json({ message: err.message });
     if ((err as any)?.cause?.constraint?.startsWith('projects_lead_id') || (err as any)?.constraint?.startsWith('projects_lead_id')) {res.status(409).json({message:'This lead is linked to a project and cannot be deleted.'});return;}
     req.log.error({ err }, "Delete lead error");
     res.status(500).json({ message: "Internal server error" });
@@ -685,7 +697,7 @@ router.delete("/:id", requireAuth, requirePermission("leads", "delete"), async (
 });
 
 // Notes
-router.get("/:id/notes", requireAuth, requirePermission("leads", "read"), async (req: AuthRequest, res) => {
+router.get("/:id/notes", requirePermission("leads", "read"), async (req: AuthRequest, res) => {
   try {
     const notes = await db
       .select()
@@ -716,7 +728,7 @@ router.get("/:id/notes", requireAuth, requirePermission("leads", "read"), async 
   }
 });
 
-router.post("/:id/notes", requireAuth, requirePermission("leads", "create"), async (req: AuthRequest, res) => {
+router.post("/:id/notes", requirePermission("leads", "create"), async (req: AuthRequest, res) => {
   try {
     const { content, stageContext, followUpDate } = req.body;
     if (!content) {
@@ -809,12 +821,12 @@ router.post("/:id/notes", requireAuth, requirePermission("leads", "create"), asy
   }
 });
 
-router.patch("/:id/notes/:noteId", requireAuth, async (req: AuthRequest, res) => {
+router.patch("/:id/notes/:noteId", requirePermission("leads", "read"), async (req: AuthRequest, res) => {
   try {
     const { content } = req.body;
     const note = await db.select().from(leadNotesTable).where(eq(leadNotesTable.id, req.params.noteId)).limit(1);
 
-    if (!note[0]) {
+    if (!note[0] || note[0].leadId !== req.params.id) {
       res.status(404).json({ message: "Note not found" });
       return;
     }
@@ -844,11 +856,11 @@ router.patch("/:id/notes/:noteId", requireAuth, async (req: AuthRequest, res) =>
   }
 });
 
-router.delete("/:id/notes/:noteId", requireAuth, async (req: AuthRequest, res) => {
+router.delete("/:id/notes/:noteId", requirePermission("leads", "read"), async (req: AuthRequest, res) => {
   try {
     const note = await db.select().from(leadNotesTable).where(eq(leadNotesTable.id, req.params.noteId)).limit(1);
 
-    if (!note[0]) {
+    if (!note[0] || note[0].leadId !== req.params.id) {
       res.status(404).json({ message: "Note not found" });
       return;
     }
@@ -869,7 +881,7 @@ router.delete("/:id/notes/:noteId", requireAuth, async (req: AuthRequest, res) =
 });
 
 // Activities
-router.get("/:id/activities", requireAuth, async (req: AuthRequest, res) => {
+router.get("/:id/activities", requirePermission("leads", "read"), async (req: AuthRequest, res) => {
   try {
     const activities = await db
       .select()
@@ -903,7 +915,7 @@ router.get("/:id/activities", requireAuth, async (req: AuthRequest, res) => {
 });
 
 // Value history
-router.get("/:id/value-history", requireAuth, async (req: AuthRequest, res) => {
+router.get("/:id/value-history", requirePermission("leads", "read"), async (req: AuthRequest, res) => {
   try {
     const history = await db
       .select({
@@ -933,7 +945,7 @@ router.get("/:id/value-history", requireAuth, async (req: AuthRequest, res) => {
 // ── Followers ────────────────────────────────────────────────────────────────
 
 // GET /leads/:id/followers — list followers with user details
-router.get("/:id/followers", requireAuth, requirePermission("leads", "read"), async (req: AuthRequest, res) => {
+router.get("/:id/followers", requirePermission("leads", "read"), async (req: AuthRequest, res) => {
   try {
     const rows = await db
       .select({
@@ -964,7 +976,7 @@ router.get("/:id/followers", requireAuth, requirePermission("leads", "read"), as
 });
 
 // POST /leads/:id/follow — follow this lead
-router.post("/:id/follow", requireAuth, requirePermission("leads", "read"), async (req: AuthRequest, res) => {
+router.post("/:id/follow", requirePermission("leads", "read"), async (req: AuthRequest, res) => {
   try {
     const actorId = req.user!.userId;
     const leadId  = req.params.id;
@@ -1046,7 +1058,7 @@ router.post("/:id/follow", requireAuth, requirePermission("leads", "read"), asyn
 });
 
 // DELETE /leads/:id/follow — unfollow this lead
-router.delete("/:id/follow", requireAuth, requirePermission("leads", "read"), async (req: AuthRequest, res) => {
+router.delete("/:id/follow", requirePermission("leads", "read"), async (req: AuthRequest, res) => {
   try {
     const actorId = req.user!.userId;
     const leadId  = req.params.id;

@@ -49,6 +49,8 @@ interface Props {
 export function FollowUpBell({ onLeadClick }: Props) {
   const [open, setOpen]  = useState(false);
   const ref              = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
   const [, setLocation]  = useLocation();
   const { resolveName }  = useUserMap();
   const isMobile         = useIsMobile();
@@ -87,12 +89,21 @@ export function FollowUpBell({ onLeadClick }: Props) {
   // ESC closes; lock body scroll while open on mobile
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    const previousOverflow = document.body.style.overflow;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { setOpen(false); trigger.current?.focus(); }
+      if (e.key !== 'Tab' || !sheet.current) return;
+      const controls = sheet.current.querySelectorAll('button');
+      const first = controls[0], last = controls[controls.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
+      if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
+    };
+    if (isMobile) sheet.current?.querySelector('button')?.focus();
     document.addEventListener("keydown", onKey);
     if (isMobile) document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKey);
-      if (isMobile) document.body.style.overflow = "";
+      if (isMobile) document.body.style.overflow = previousOverflow;
     };
   }, [open, isMobile]);
 
@@ -114,7 +125,7 @@ export function FollowUpBell({ onLeadClick }: Props) {
           )}
           {isMobile && (
             <button
-              onClick={() => setOpen(false)}
+              onClick={() => { setOpen(false); trigger.current?.focus(); }}
               className="bell-icon-btn"
               aria-label="Close notifications"
               style={{
@@ -138,7 +149,7 @@ export function FollowUpBell({ onLeadClick }: Props) {
       )}
 
       {/* Items list */}
-      <div className="bell-list" style={{ maxHeight: isMobile ? "55svh" : 300 }} role="list" aria-label="Follow-up notifications">
+      <div className="bell-list" style={{ maxHeight: isMobile ? "55svh" : 300 }} role="group" aria-label="Follow-up notifications">
         {displayItems.length === 0 ? (
           <div className="bell-empty">
             <span className="bell-empty-icon" aria-hidden="true">
@@ -152,9 +163,8 @@ export function FollowUpBell({ onLeadClick }: Props) {
           return (
             <button
               key={item.id}
-              onClick={() => { onLeadClick(item.id); setOpen(false); }}
+              onClick={() => { trigger.current?.focus(); onLeadClick(item.id); setOpen(false); }}
               className="bell-item"
-              role="listitem"
               aria-label={`${item.leadName}, ${STATUS_CFG[status].label}${item.activeFollowUpDate ? `, due ${formatShortDate(item.activeFollowUpDate)}` : ""}`}
               type="button"
             >
@@ -205,6 +215,9 @@ export function FollowUpBell({ onLeadClick }: Props) {
       {/* ── Bell button ── */}
       <button
         onClick={() => setOpen(v => !v)}
+        ref={trigger}
+        aria-expanded={open}
+        aria-label={`Follow-up notifications, ${badgeCount} urgent`}
         title="Follow-up notifications"
         className={`bell-trigger${open ? " bell-trigger--open" : ""}${badgeCount > 0 ? " bell-trigger--alert" : ""}`}
         style={{
@@ -254,6 +267,7 @@ export function FollowUpBell({ onLeadClick }: Props) {
             }}
           />
           <div
+            ref={sheet}
             role="dialog"
             aria-modal="true"
             aria-label="Follow-up notifications"

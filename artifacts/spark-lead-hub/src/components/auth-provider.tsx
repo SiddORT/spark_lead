@@ -1,3 +1,4 @@
+import { Timer } from "lucide-react";
 import * as apiKeys from "@workspace/api-client-react";
 import { createContext, useContext, useEffect, useRef, useCallback, useState, ReactNode } from "react";
 import { useGetMe, setUnauthorizedHandler } from "@workspace/api-client-react";
@@ -139,7 +140,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearAllTimers();
     setShowWarning(false);
     setCountdown(Math.floor(WARN_BEFORE / 1000));
-    queryClient.removeQueries({ predicate: q => String(q.queryKey[0]).startsWith("/api/projects") });
+    queryClient.clear();
     setToken(null);
     try { localStorage.removeItem(ACTIVITY_KEY); } catch {}
     try { localStorage.setItem('slh_logout', String(Date.now())); } catch {}
@@ -408,7 +409,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               display: "flex", alignItems: "center", justifyContent: "center",
               fontSize: 24,
             }}>
-              ⏱
+              <Timer size={24} />
             </div>
 
             {/* Title */}

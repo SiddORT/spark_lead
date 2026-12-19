@@ -13,3 +13,9 @@ Project closure statuses are editable labels, not business triggers. Never infer
 **Why:** The user requires completed, terminated and cancelled work to remain accessible and editable; outcome automation needs separate approval.
 
 **How to apply:** Preserve deliberate configuration edits and deletions. Do not seed defaults on every startup or infer visits from stage order.
+
+The final refinement brief treats independent ownership, delivery dates, project reminders and files, lifecycle rules, summaries, reverse navigation, expanded auditing, bulk conversion changes and financial automation as approval decisions, not implementation instructions.
+
+**Why:** The user requires explicit approval before new business behaviour, and separate approval for production migration and publication. The historical dashboard is not evidence of which database serves the custom domain.
+
+**How to apply:** Check which decisions have been explicitly approved before extending project behaviour. Do not initialise or backfill a database based on the historical screenshots.

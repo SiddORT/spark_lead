@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { FolderKanban, Search, ArrowUpDown } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { FolderKanban, Search, ArrowUpDown, SlidersHorizontal } from "lucide-react";
 import {
   useGetProjects,
   useGetProjectPipeline,
@@ -13,16 +13,20 @@ import { ProjectPanel, Labels, date, money } from "@/components/projects/panel";
 export function Projects() {
   const [id, select] = useState(""),
     [lead, setLead] = useState("");
+  const opener = useRef<HTMLButtonElement | null>(null);
   const [filters, set] = useState<GetProjectsParams>({}),
     [page, go] = useState(1),
     [search, type] = useState("");
   useEffect(() => {
+    if (search === (filters.q ?? "")) return;
     const t = setTimeout(() => {
       set((f) => ({ ...f, q: search }));
       go(1);
     }, 280);
     return () => clearTimeout(t);
-  }, [search]);
+  }, [search, filters.q]);
+  const [expanded, toggle] = useState(false);
+  const active = [filters.company, filters.service, filters.stage, filters.status, filters.owner, filters.handler].filter(Boolean).length;
   const size = filters.size ?? 10;
   const params = { ...filters, page, size };
   const query = useGetProjects(params, {
@@ -117,6 +121,10 @@ export function Projects() {
             onChange={(e) => type(e.target.value)}
           />
         </label>
+        <button className="btn btn-secondary pj-toggle" aria-expanded={expanded} aria-controls="project-filters" onClick={() => toggle(!expanded)}>
+          <SlidersHorizontal size={16} /> Filters{active ? ` (${active})` : ""}
+        </button>
+        <div id="project-filters" className="pj-options" data-expanded={expanded}>
         {options("company", "All Companies", data?.companies)}
         {options("service", "All Services", data?.services)}
         {options("stage", "All Stages")}
@@ -127,12 +135,13 @@ export function Projects() {
           className="btn btn-ghost"
           onClick={() => {
             type("");
-            set({});
+            set({ sort: filters.sort, direction: filters.direction, size: filters.size });
             go(1);
           }}
         >
           Clear filters
         </button>
+        </div>
       </div>
       <section className="pj-box pj-table">
         <div className="pj-row justify-between">
@@ -171,11 +180,11 @@ export function Projects() {
             Could not load projects. Retry
           </button>
         ) : !data || config.isLoading ? (
-          <div className="empty-state">Loading projects…</div>
+          <div role="status" className="empty-state">Loading projects…</div>
         ) : !data.rows.length ? (
           <div className="empty-state">
             <FolderKanban />
-            <strong>No projects found</strong>
+            <strong role="status">No projects found</strong>
             <p>Check your filters or close a lead as Won.</p>
           </div>
         ) : (
@@ -196,11 +205,10 @@ export function Projects() {
                   {data.rows.map((p) => {
                     const s = p.snapshot;
                     return (
-                      <tr key={p.id} onClick={() => select(p.id)}>
+                      <tr key={p.id} onClick={e => { opener.current = e.currentTarget.querySelector("button"); select(p.id); }}>
                         <td>
                           <button
                             className="text-left font-semibold"
-                            onClick={() => select(p.id)}
                           >
                             {s.name}
                           </button>
@@ -250,11 +258,16 @@ export function Projects() {
           </>
         )}
       </section>
-      {id && !lead && (
+      {id && (
         <ProjectPanel
+          key={id}
+          suspended={!!lead}
           id={id}
           steps={steps}
-          close={() => select("")}
+          close={() => {
+            select("");
+            requestAnimationFrame(() => opener.current?.focus({preventScroll: true}));
+          }}
           viewLead={setLead}
         />
       )}

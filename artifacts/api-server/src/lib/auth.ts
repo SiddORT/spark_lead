@@ -46,28 +46,25 @@ export async function requireAuth(req: AuthRequest, res: Response, next: NextFun
   // unauthorized handler signs the user out cleanly.
   try {
     const [user] = await db
-      .select({ id: usersTable.id, email: usersTable.email })
+      .select({ status: whitelistedUsersTable.status, role: userRolesTable.role })
       .from(usersTable)
+      .leftJoin(whitelistedUsersTable, eq(whitelistedUsersTable.email, usersTable.email))
+      .leftJoin(userRolesTable, eq(userRolesTable.userId, usersTable.id))
       .where(eq(usersTable.id, payload.userId))
       .limit(1);
     if (!user) {
       res.status(401).json({ message: "Account no longer exists", code: "account_deleted" });
       return;
     }
-    const [wl] = await db
-      .select({ status: whitelistedUsersTable.status })
-      .from(whitelistedUsersTable)
-      .where(eq(whitelistedUsersTable.email, user.email))
-      .limit(1);
-    if (!wl || wl.status !== "active") {
+    payload.role = user.role ?? 'member';
+    if (user.status !== "active") {
       res.status(401).json({ message: "Account is not active", code: "account_disabled" });
       return;
     }
   } catch (err) {
-    // If the lookup itself fails (DB blip), do NOT lock the user out — let
-    // the request proceed with the JWT-verified identity. The next request
-    // will re-check. This avoids a DB outage cascading into mass logout.
-    req.log?.warn({ err, userId: payload.userId }, "requireAuth: account-status lookup failed, allowing request");
+    req.log?.error({ err }, "Account verification unavailable");
+    res.status(503).json({ message: "Cannot verify access right now. Please retry." });
+    return;
   }
 
   req.user = payload;

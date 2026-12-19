@@ -1,3 +1,4 @@
+import { calendarDate } from "@/lib/utils";
 import * as apiKeys from "@workspace/api-client-react";
 import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
@@ -494,7 +495,7 @@ function ActivityLog({ leadId }: { leadId: string }) {
                   {a.newValue && (
                     <div style={{ marginTop: 4 }}>
                       <span style={{ display: "inline-block", padding: "2px 7px", borderRadius: 4, fontSize: "var(--text-xs)", background: "hsl(35 100% 50% / 0.12)", color: "hsl(35 100% 62%)", border: "1px solid hsl(35 100% 50% / 0.25)" }}>
-                        📅 Follow-up: {format(new Date(a.newValue), "MMM d, yyyy")}
+                        <CalendarClock size={12} aria-hidden="true" /> Follow-up: {format(calendarDate(a.newValue), "MMM d, yyyy")}
                       </span>
                     </div>
                   )}
@@ -1260,7 +1261,7 @@ function TimelineTab({ leadId }: { leadId: string }) {
                   {a.newValue && (
                     <div style={{ marginTop: 6 }}>
                       <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "2px 8px", borderRadius: 4, fontSize: "var(--text-xs)", background: "hsl(35 100% 50% / 0.12)", color: "hsl(35 100% 62%)", border: "1px solid hsl(35 100% 50% / 0.25)" }}>
-                        📅 Follow-up: {format(new Date(a.newValue), "MMM d, yyyy")}
+                        <CalendarClock size={12} aria-hidden="true" /> Follow-up: {format(calendarDate(a.newValue), "MMM d, yyyy")}
                       </span>
                     </div>
                   )}
@@ -1353,21 +1354,25 @@ export function LeadDetailSheet({
   useEffect(() => {
     if (!open) return;
     function dismissLead(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || event.defaultPrevented || event.repeat) return;
-      if (document.querySelector('dialog[open], .followers-modal-overlay, .cselect-portal-panel, [role="listbox"]')) return;
+      if (event.key !== 'Escape' || event.isComposing || event.repeat || !panelRef.current) return;
+      if (document.querySelector('dialog.doc-preview[open], .followers-modal-overlay, .cselect-portal-panel, #slh-session-warning-title')) return;
       event.preventDefault();
       event.stopPropagation();
-      if (confirmingDelete) setConfirmingDelete(false);
+      if (confirmingDelete) {
+        setConfirmingDelete(false);
+        requestAnimationFrame(() => panelRef.current?.querySelector<HTMLButtonElement>('[aria-label="Delete lead"]')?.focus());
+      }
       else onOpenChange(false);
     }
-    document.addEventListener('keydown', dismissLead, true);
-    return () => document.removeEventListener('keydown', dismissLead, true);
+    window.addEventListener('keydown', dismissLead, true);
+    return () => window.removeEventListener('keydown', dismissLead, true);
   }, [open, confirmingDelete, onOpenChange]);
 
   // ── Reset scroll to top whenever a new lead is loaded ──
   useEffect(() => {
     if (bodyRef.current) bodyRef.current.scrollTop = 0;
     setActiveTab("details");
+    setConfirmingDelete(false);
   }, [leadId]);
 
   // ── Local pipeline state — sync on lead change ──
@@ -1579,7 +1584,7 @@ export function LeadDetailSheet({
       {/* ── Sheet panel ── */}
       <div className="lead-sheet" ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Lead details"
         onKeyDown={(event) => {
-          if (event.defaultPrevented || !event.currentTarget.contains(event.target as Node) || document.querySelector('dialog[open], .followers-modal-overlay, [role="listbox"]')) return;
+          if (event.defaultPrevented || !event.currentTarget.contains(event.target as Node) || document.querySelector('dialog.doc-preview[open], .followers-modal-overlay, .cselect-portal-panel')) return;
           if (event.key !== 'Tab') return;
           const targets = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button, input, textarea, select, a[href], [tabindex]'))
             .filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length);
@@ -1653,7 +1658,7 @@ export function LeadDetailSheet({
                   const fup = (lead as any).activeFollowUpDate;
                   if (!fup) return null;
                   const today = new Date(); today.setHours(0,0,0,0);
-                  const d = new Date(fup); d.setHours(0,0,0,0);
+                  const d = calendarDate(fup); d.setHours(0,0,0,0);
                   const diff = Math.round((d.getTime() - today.getTime()) / 86400000);
                   const isOverdue = diff < 0;
                   const isToday   = diff === 0;
@@ -1687,14 +1692,14 @@ export function LeadDetailSheet({
               <FollowButton leadId={lead.id} lead={lead} />
             )}
             {!confirmingDelete && (
-              <button
+              <PermissionCheck resource="leads" action="create"><button
                 className="sheet-delete-btn"
                 onClick={handleDuplicate}
                 aria-label="Duplicate lead"
                 title="Duplicate lead"
               >
                 <Copy size={15} />
-              </button>
+              </button></PermissionCheck>
             )}
             <PermissionCheck resource="leads" action="delete">
               {confirmingDelete ? (

@@ -16,7 +16,6 @@ import {
   Info,
   History,
   NotebookPen,
-  Check,
   ExternalLink,
   ArrowRight,
   GitBranch,
@@ -91,7 +90,10 @@ function Progress({ p, steps }: Context) {
   const current = useRef<HTMLDivElement>(null);
   useEffect(() => {
     current.current?.scrollIntoView({ block: "nearest", inline: "center" });
-  }, [index]);
+    const resize = () => current.current?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, [index, p.stageId]);
   return (
     <div className="pj-track" tabIndex={0} aria-label="Project progress">
       {!stages.length
@@ -105,8 +107,8 @@ function Progress({ p, steps }: Context) {
                 borderColor: i === index ? s.color : undefined,
               }}
             >
-              <span style={{ borderColor: s.color }} aria-label={i === index ? 'Current' : p.visitedStageIds?.includes(s.id) ? 'Visited' : 'Not recorded as visited'}>
-                {i !== index && p.visitedStageIds?.includes(s.id) ? <Check size={14} /> : i + 1}
+              <span role="img" title={i === index ? "Current stage" : p.visitedStageIds?.includes(s.id) ? "Previously visited" : "Not recorded as visited"} style={{ borderColor: s.color }} aria-label={i === index ? 'Current' : p.visitedStageIds?.includes(s.id) ? 'Visited' : 'Not recorded as visited'}>
+                {i !== index && p.visitedStageIds?.includes(s.id) ? <History size={14} aria-hidden="true" /> : i + 1}
               </span>
               {s.name}
               {i === index && (
@@ -122,11 +124,13 @@ function Progress({ p, steps }: Context) {
 }
 export function ProjectPanel({
   id,
+  suspended,
   steps,
   close,
   viewLead,
 }: {
   id: string;
+  suspended: boolean;
   steps: ProjectStep[];
   close: () => void;
   viewLead: (id: string) => void;
@@ -135,6 +139,9 @@ export function ProjectPanel({
     query: { queryKey: getGetProjectQueryKey(id), staleTime: 0 },
   });
   const [tab, set] = useState(0);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const source = useRef<HTMLButtonElement>(null);
+  const returning = useRef(false);
   const s = p?.snapshot;
   useEffect(() => {
     const shell = document.querySelector<HTMLElement>(".app-shell");
@@ -148,9 +155,18 @@ export function ProjectPanel({
   useEffect(() => {
     document.querySelector(".pj-body")?.scrollTo(0, 0);
   }, [tab]);
+  if (suspended) return null;
   return (
     <Sheet open onOpenChange={(o) => !o && close()}>
-      <SheetContent aria-describedby={undefined} className="pj pj-panel">
+      <SheetContent aria-describedby={undefined} className="pj pj-panel"
+        onCloseAutoFocus={event => event.preventDefault()}
+        onOpenAutoFocus={event => {
+          if (returning.current && source.current) {
+            event.preventDefault();
+            source.current.focus();
+          }
+          returning.current = false;
+        }}>
         <header>
           <SheetTitle>{s?.name || "Project details"}</SheetTitle>
           {p && s && (
@@ -163,7 +179,8 @@ export function ProjectPanel({
                 {p.canViewLead && (
                   <button
                     className="pj-link"
-                    onClick={() => viewLead(p.leadId)}
+                    ref={source}
+                    onClick={() => { returning.current = true; viewLead(p.leadId); }}
                   >
                     View Original Lead <ExternalLink size={13} />
                   </button>
@@ -173,7 +190,7 @@ export function ProjectPanel({
           )}
         </header>
         {isError ? (
-          "Unable to load this project."
+          <p role="alert" className="pj-box">Unable to load this project.</p>
         ) : !p || !s ? (
           "Loading…"
         ) : (
@@ -254,7 +271,7 @@ export function ProjectPanel({
                 </div>
               )}
               <div hidden={tab !== 1}>
-                <Update p={p} steps={steps} active={tab === 1} />
+                <Update p={p} steps={steps} active={tab === 1} draft={draft} set={setDraft} />
               </div>
               {tab === 2 && <Events p={p} timeline />}
             </div>
@@ -264,7 +281,8 @@ export function ProjectPanel({
     </Sheet>
   );
 }
-function Update({ p, steps, active }: Context & { active: boolean }) {
+type Draft = Pick<Project, 'stageId' | 'statusId' | 'revision'> & { note: string; requestId: string };
+function Update({ p, steps, active, draft, set }: Context & { active: boolean; draft: Draft | null; set: (v: Draft | null) => void }) {
   const { hasPermission } = useAuth(),
     cache = useQueryClient(),
     save = useSubmitProgress();
@@ -275,8 +293,7 @@ function Update({ p, steps, active }: Context & { active: boolean }) {
     revision: p.revision,
     requestId: crypto.randomUUID(),
   });
-  const [draft, set] = useState<ReturnType<typeof fresh> | null>(null),
-    d = draft ?? {
+  const d = draft ?? {
       stageId: p.stageId,
       statusId: p.statusId,
       revision: p.revision,

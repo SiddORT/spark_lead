@@ -78,7 +78,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const { data: allServices = [] }  = useGetServices({ query: { queryKey: apiKeys.getGetServicesQueryKey(), enabled, staleTime: 60_000 } });
 
   const followUpCount = (allLeads as any[]).filter((l: any) => {
-    if (!l.activeFollowUpDate) return false;
+    if (!l.activeFollowUpDate || l.statusIsWon || l.statusIsLost) return false;
     const d = calendarDate(l.activeFollowUpDate);
     const today = new Date();
     today.setHours(23, 59, 59, 999);

@@ -44,8 +44,8 @@ const STAGE_BADGE: Record<string, string> = {
 };
 
 const OUTCOME_OPTIONS = [
-  { value: "won",  label: "✅ Won" },
-  { value: "lost", label: "❌ Lost" },
+  { value: "won",  label: "Won", prefix: <CheckCircle2 size={14} aria-hidden="true" /> },
+  { value: "lost", label: "Lost", prefix: <X size={14} aria-hidden="true" /> },
 ];
 
 const tooltipStyle = {

@@ -1,3 +1,4 @@
+import { Timer } from "lucide-react";
 import * as apiKeys from "@workspace/api-client-react";
 import { useState, useMemo, useEffect } from "react";
 import {
@@ -519,7 +520,7 @@ export function Team() {
             </button>
           </div>
           <p style={{ fontSize: "var(--text-xs)", color: "var(--text-faint)", display: "flex", alignItems: "center", gap: 4, marginTop: "var(--sp-2)" }}>
-            🕐 This link expires in 24 hours
+            <Timer size={13} aria-hidden="true" /> This link expires in 24 hours
           </p>
         </div>
         <div className="modal-foot">

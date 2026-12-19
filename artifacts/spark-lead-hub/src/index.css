@@ -4245,3 +4245,14 @@ body { overflow-x: hidden; }
 .doc-preview header { display: flex; align-items: center; gap: 8px; padding: 12px; }
 .doc-preview strong { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .doc-preview :is(img,object) { width: 100%; height: 100%; object-fit: contain; }
+
+/* Only the notification list scrolls; never compress a row below its metadata. */
+.bell-panel { display: flex; flex-direction: column; max-height: calc(100dvh - 112px); }
+.bell-list { min-height: 0; }
+.bell-item, .bell-divider, .bell-empty { flex: none; }
+.bell-item-name { overflow-wrap: anywhere; }
+.bell-header { flex-wrap: wrap; }
+.cselect-option:focus-visible, .cselect-trigger:focus-visible { outline: 2px solid var(--teal); outline-offset:-2px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

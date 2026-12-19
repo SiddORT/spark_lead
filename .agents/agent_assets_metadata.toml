@@ -77,3 +77,17 @@ mtime_ms = 1797655478294
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/e982090b-4881-4bd9-a9bc-005b36c70ed1/9280c7b8-6d93-4630-82ea-83df5cb9af67"
 storage_version_token = "1797655490591331"
 content_type = "text/html"
+
+[[outputs]]
+id = "txH7oU7V6t5kSuCZCPdk8"
+uri = "file://generated-artifacts/SparkLead-Final.html"
+type = "html"
+title = "SparkLead — development verification and release blockers"
+description = "23 browser captures, defect register, role and workflow checks, before/after measurements, data reconciliation, changed files and the ten pending business decisions."
+logical_id = "0018060b-8e5d-4a3e-aa82-753411cc9895"
+content_hash = "sha256:9f7b18ee0ba305ee7ca48ad6722dfc9e64d0a327c9717f42ec6d33bb1a5f4c5b"
+size = 1587781
+mtime_ms = 1797657734918
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/0018060b-8e5d-4a3e-aa82-753411cc9895/8e10b997-f346-4a0b-b0f6-f4e1734cff33"
+storage_version_token = "1797657746431045"
+content_type = "text/html"

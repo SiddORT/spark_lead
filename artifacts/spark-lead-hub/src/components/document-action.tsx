@@ -20,18 +20,25 @@ export function DocumentAction({
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<{
     href: string;
-    image: boolean;
+    type: string;
   } | null>(null);
+  const opener = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const pending = useRef<AbortController | null>(null);
-  useEffect(() => () => pending.current?.abort(), []);
+  const fallback = useRef<(() => void) | null>(null);
+  useEffect(() => () => {
+    pending.current?.abort();
+    fallback.current?.();
+  }, []);
   useEffect(() => {
     if (!preview) return;
     dialog.current?.showModal();
     return () => URL.revokeObjectURL(preview.href);
   }, [preview]);
   async function open() {
+    fallback.current?.();
     setBusy(true);
+    const notice = toast.loading(download ? "Preparing download…" : "Opening document…");
     const controller = (pending.current = new AbortController());
     try {
       if (!url.startsWith(`${import.meta.env.BASE_URL}api/storage/objects/`))
@@ -50,12 +57,28 @@ export function DocumentAction({
         !download &&
         /^(application\/pdf|image\/(png|jpeg|webp|gif)|text\/plain)$/.test(type)
       ) {
-        setPreview({ href, image: type.startsWith("image/") });
+        setPreview({ href, type });
       } else {
         const link = document.createElement("a");
         link.href = href;
         link.download = name;
+        document.body.append(link);
         link.click();
+        link.remove();
+        // A browser can silently block an automatic download after an async fetch.
+        // Offer an explicit user gesture without opening a public storage URL.
+        const feedback = toast.info("Download requested", {
+          duration: 15000,
+          description: <a href={href} download={name} style={{textDecoration: "underline", overflowWrap: "anywhere"}}>
+            Didn’t start? Save {name} directly
+          </a>,
+        });
+        fallback.current = () => {
+          toast.dismiss(feedback);
+          URL.revokeObjectURL(href);
+          fallback.current = null;
+        };
+        requestAnimationFrame(() => opener.current?.focus({preventScroll:true}));
         setTimeout(() => URL.revokeObjectURL(href), 60000);
       }
     } catch {
@@ -64,6 +87,7 @@ export function DocumentAction({
           "Unable to open this document. It may have been removed or access has changed.",
         );
     } finally {
+      toast.dismiss(notice);
       setBusy(false);
     }
   }
@@ -71,19 +95,20 @@ export function DocumentAction({
     <>
       <button
         {...props}
+        ref={opener}
         type="button"
         disabled={busy}
         aria-busy={busy}
         onClick={open}
       >
-        {children}
+        {busy ? (download ? "Preparing…" : "Opening…") : children}
       </button>
       {preview &&
         createPortal(
           <dialog
             className="doc-preview"
             ref={dialog}
-            onClose={() => setPreview(null)}
+            onClose={() => { setPreview(null); opener.current?.focus({preventScroll:true}); }}
             aria-label={name}
           >
             <header>
@@ -104,16 +129,12 @@ export function DocumentAction({
                 <X size={18} />
               </button>
             </header>
-            {preview.image ? (
+            {preview.type.startsWith("image/") ? (
               <img src={preview.href} alt={name} />
             ) : (
               <object
                 data={preview.href}
-                type={
-                  name.toLowerCase().endsWith(".pdf")
-                    ? "application/pdf"
-                    : "text/plain"
-                }
+                type={preview.type}
                 aria-label={name}
               >
                 Preview unavailable in this browser. Use Download to open the

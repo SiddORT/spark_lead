@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useLayoutEffect, useCallback } from "react";
+import { useId, useState, useEffect, useRef, useLayoutEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, Check, Search, X } from "lucide-react";
 
@@ -29,6 +29,7 @@ export function CustomSelect({
   className = "",
   searchable = false,
 }: CustomSelectProps) {
+  const listId = useId();
   const [open, setOpen]       = useState(false);
   const [query, setQuery]     = useState("");
   const [panelStyle, setPanelStyle] = useState<React.CSSProperties>({});
@@ -49,8 +50,9 @@ export function CustomSelect({
 
     setPanelStyle({
       position: "fixed",
-      left: rect.left,
-      width: Math.max(rect.width, PANEL_MIN_WIDTH),
+      left: Math.max(8, Math.min(rect.left, window.innerWidth - Math.max(rect.width, PANEL_MIN_WIDTH) - 8)),
+      width: Math.min(window.innerWidth - 16, Math.max(rect.width, PANEL_MIN_WIDTH)),
+      maxHeight: Math.max(90, Math.min(PANEL_MAX_HEIGHT, (dropUp ? spaceAbove : spaceBelow) - 10)),
       zIndex: 9999,
       ...(dropUp
         ? { bottom: window.innerHeight - rect.top + 4 }
@@ -65,7 +67,10 @@ export function CustomSelect({
   useEffect(() => {
     if (!open) { setQuery(""); return; }
 
-    const onScroll = () => setOpen(false);
+    const onScroll = (event: Event) => {
+      if (event.target instanceof Element && event.target.closest('.cselect-portal-panel')) return;
+      calcPosition();
+    };
     const onResize = () => calcPosition();
 
     window.addEventListener("scroll", onScroll, true);
@@ -77,6 +82,7 @@ export function CustomSelect({
   }, [open, calcPosition]);
 
   useEffect(() => {
+    if (!open) return;
     const handler = (e: MouseEvent) => {
       if (
         containerRef.current && !containerRef.current.contains(e.target as Node) &&
@@ -88,22 +94,36 @@ export function CustomSelect({
     };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
-  }, []);
+  }, [open]);
 
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { setOpen(false); setQuery(""); }
+    if (!open) return;
+    if (searchable) searchRef.current?.focus({preventScroll: true});
+    else document.getElementById(listId)?.querySelector<HTMLElement>('[role=option]:not([aria-disabled=true])')?.focus({preventScroll:true});
+    const key = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' || event.key === 'Tab') {
+        setOpen(false);
+        triggerRef.current?.focus({preventScroll: true});
+        return;
+      }
+      const list = document.getElementById(listId);
+      if (!list) return;
+      const items = Array.from(list.querySelectorAll<HTMLElement>('[role=option]:not([aria-disabled=true])'));
+      const index = items.indexOf(document.activeElement as HTMLElement);
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        const next = event.key === 'ArrowDown' ? index + 1 : index - 1;
+        if (next < 0 && searchable) searchRef.current?.focus();
+        else items[next < 0 ? items.length - 1 : next % items.length]?.focus();
+      } else if ((event.key === 'Enter' || (index >= 0 && event.key === ' ')) &&
+          (index >= 0 || event.target === searchRef.current)) {
+        event.preventDefault();
+        items[Math.max(index, 0)]?.click();
+      }
     };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, []);
-
-  useEffect(() => {
-    if (open && searchable && searchRef.current) {
-      setTimeout(() => searchRef.current?.focus(), 50);
-    }
-    if (!open) setQuery("");
-  }, [open, searchable]);
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
+  }, [open, searchable, listId]);
 
   const filtered = searchable && query.trim()
     ? options.filter(o => o.label.toLowerCase().includes(query.toLowerCase()))
@@ -125,13 +145,13 @@ export function CustomSelect({
             onChange={e => setQuery(e.target.value)}
             placeholder="Search…"
             className="cselect-search-input"
-            onKeyDown={e => { if (e.key === "Escape") { setOpen(false); setQuery(""); } }}
+            aria-label={`Search ${placeholder}`}
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery("")}
-              className="cselect-search-clear"
+              aria-label="Clear search" className="cselect-search-clear"
             >
               <X size={11} />
             </button>
@@ -139,19 +159,20 @@ export function CustomSelect({
         </div>
       )}
 
-      <div className="cselect-options-scroll">
+      <div id={listId} role="listbox" aria-label={placeholder} className="cselect-options-scroll">
         {filtered.map((option) => (
           <div
             key={option.value}
             className={`cselect-option ${value === option.value ? "is-selected" : ""} ${option.disabled ? "is-disabled" : ""}`}
             onClick={() => {
               if (!option.disabled) {
+                triggerRef.current?.focus({preventScroll:true});
                 onChange(option.value);
                 setOpen(false);
                 setQuery("");
               }
             }}
-            role="option"
+            tabIndex={-1} aria-disabled={!!option.disabled} role="option"
             aria-selected={value === option.value}
           >
             {option.color && (
@@ -179,10 +200,10 @@ export function CustomSelect({
         ref={triggerRef}
         className={`cselect-trigger ${open ? "open" : ""} ${!value ? "placeholder" : ""}`}
         onClick={() => !disabled && setOpen((o) => !o)}
-        role="combobox"
+        role="combobox" aria-expanded={open} aria-controls={open ? listId : undefined} aria-label={placeholder} aria-disabled={disabled}
         tabIndex={disabled ? -1 : 0}
         onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
+          if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
             e.preventDefault();
             if (!disabled) setOpen((o) => !o);
           }

@@ -8,7 +8,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { toast } from "sonner";
-import { PlusCircle, ArrowLeft, X, Building2 } from "lucide-react";
+import { PlusCircle, ArrowLeft, X, Building2, FileText } from "lucide-react";
 import { StageStatusSelect } from "@/components/stage-status-select";
 import { CustomSelect } from "@/components/custom-select";
 import { LeadTypeBadge } from "@/components/lead-type-badge";
@@ -256,7 +256,7 @@ export function NewLead() {
           alignItems: "center",
           gap: "var(--space-2)",
         }}>
-          <span style={{ fontSize: "1rem" }}>📄</span>
+          <FileText size={16} aria-hidden="true" />
           Duplicating lead — review the pre-filled details and make any changes before creating.
         </div>
       )}
