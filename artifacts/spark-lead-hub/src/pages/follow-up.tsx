@@ -1,3 +1,4 @@
+import {CompactFilters} from "@/components/compact-filters";
 import { calendarDate } from "@/lib/utils";
 import { useState, useMemo, useEffect } from "react";
 import { useGetLeads, useGetServices, useGetCompanies } from "@workspace/api-client-react";
@@ -368,7 +369,7 @@ export function FollowUp() {
             }}
           />
           <input
-            value={searchRaw}
+            aria-label="Search leads" value={searchRaw}
             onChange={e => setSearchRaw(e.target.value)}
             placeholder="Search by lead, company, service, handler, owner…"
             style={{
@@ -393,7 +394,7 @@ export function FollowUp() {
           />
           {searchRaw && (
             <button
-              onClick={() => setSearchRaw("")}
+              aria-label="Clear search" onClick={() => setSearchRaw("")}
               style={{
                 position: "absolute", right: 8, top: "50%", transform: "translateY(-50%)",
                 background: "none", border: "none", cursor: "pointer",
@@ -406,11 +407,13 @@ export function FollowUp() {
           )}
         </div>
 
+        <CompactFilters count={[serviceFilter,companyFilter,typeFilter,stageFilter].filter(x=>x.length).length}>
         <FilterSelect value={serviceFilter} onChange={setServiceFilter} options={serviceOptions} placeholder="All Services" width={165} />
         <FilterSelect value={companyFilter} onChange={setCompanyFilter} options={companyOptions} placeholder="All Companies" width={165} />
         <FilterSelect value={typeFilter}    onChange={setTypeFilter}    options={leadTypeSelectOptions(14)} placeholder="All Types" width={145} />
         <FilterSelect value={stageFilter}   onChange={setStageFilter}   options={stageOptions} placeholder="All Stages" width={175} />
 
+        </CompactFilters>
         {hasAnyFilter && (
           <button
             onClick={clearAllFilters}

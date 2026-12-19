@@ -42,7 +42,7 @@ export function FilterSelect({
 
   useEffect(() => {
     if (open && searchable && searchRef.current) {
-      setTimeout(() => searchRef.current?.focus(), 50);
+      searchRef.current.focus({preventScroll:true});
     }
     if (!open) setQuery("");
   }, [open, searchable]);
@@ -78,9 +78,10 @@ export function FilterSelect({
   const clearAll = () => onChange([]);
 
   return (
-    <div ref={ref} style={{ position: "relative", flexShrink: 0, width }}>
+    <div ref={ref} onKeyDown={e=>{if(open&&e.key==='Escape'){e.preventDefault();setOpen(false);ref.current?.querySelector('button')?.focus()}}} style={{ position: "relative", flexShrink: 0, width }}>
       <button
         type="button"
+        aria-expanded={open} aria-label={placeholder}
         onClick={() => setOpen(p => !p)}
         style={{
           width: "100%",
@@ -166,7 +167,7 @@ export function FilterSelect({
                 value={query}
                 onChange={e => setQuery(e.target.value)}
                 placeholder="Search…"
-                onKeyDown={e => { if (e.key === "Escape") { setOpen(false); setQuery(""); } }}
+                aria-label={`Search ${placeholder}`}
                 style={{
                   flex: 1, background: "transparent", border: "none", outline: "none",
                   color: "var(--text-primary)", fontSize: "var(--text-xs)", minWidth: 0,
@@ -175,7 +176,7 @@ export function FilterSelect({
               {query && (
                 <button
                   type="button"
-                  onClick={() => setQuery("")}
+                  aria-label="Clear search" onClick={() => setQuery("")}
                   style={{ background: "none", border: "none", cursor: "pointer", padding: 0, color: "var(--text-faint)", display: "flex" }}
                 >
                   <X size={11} />
@@ -259,7 +260,7 @@ function CheckboxItem({ label, prefix, checked, onClick }: { label: string; pref
   return (
     <button
       type="button"
-      onClick={onClick}
+      aria-pressed={checked} onClick={onClick}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{

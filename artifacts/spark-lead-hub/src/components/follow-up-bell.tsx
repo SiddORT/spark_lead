@@ -77,19 +77,33 @@ interface Props {
 }
 
 export function FollowUpBell({ onLeadClick }: Props) {
+  const { resolveName } = useUserMap();
+  const { data: leads = [] } = useGetLeads();
+  return <ReminderPanel {...{ leads, resolveName, onLeadClick }} />;
+}
+export function ProjectBell({
+  onSelect,
+}: {
+  onSelect: (id: string, trigger: HTMLButtonElement | null) => void;
+}) {
+  return <ReminderPanel onSelect={onSelect} />;
+}
+function ReminderPanel({
+  onLeadClick,
+  onSelect,
+  resolveName,
+  leads = [],
+}: Partial<Props> & {
+  onSelect?: (id: string, trigger: HTMLButtonElement | null) => void;
+  resolveName?: (id: string) => string;
+  leads?: unknown[];
+}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const [, setLocation] = useLocation();
-  const { resolveName } = useUserMap();
   const isMobile = useIsMobile();
-
-  // Note: intentionally no query options. The previous code passed options as a
-  // (ignored) second argument, so no polling ever ran — keep behavior identical.
-  const { data: raw = [] } = useGetLeads();
-  const leads = raw as any[];
-
   const { can, request } = useDelivery();
   const reminders = useQuery<
     {
@@ -105,28 +119,33 @@ export function FollowUpBell({ onLeadClick }: Props) {
     enabled: can("read"),
     refetchInterval: 60000,
   });
-  const projectItems = can("read")
-    ? (reminders.data || []).map((r) => ({
-        id: r.id,
-        projectId: r.projectId,
-        leadName: "Project · " + r.name,
-        activeFollowUpDate: r.date,
-        time: r.time,
-      }))
-    : [];
+  const projectItems =
+    can("read") && !reminders.isError
+      ? (reminders.data || []).map((r) => ({
+          id: r.id,
+          projectId: r.projectId,
+          leadName: "Project · " + r.name,
+          activeFollowUpDate: r.date,
+          time: r.time,
+        }))
+      : [];
   const enriched = [...projectItems, ...leads]
     .filter(
       (l: any) => !!l.activeFollowUpDate && !l.statusIsWon && !l.statusIsLost,
     )
-    .map((l: any) => ({
-      ...l,
-      _status:
-        l.time &&
-        getStatus(l.activeFollowUpDate) === "TODAY" &&
-        l.time < new Date().toTimeString().slice(0, 5)
-          ? "OVERDUE"
-          : getStatus(l.activeFollowUpDate as string),
-    }))
+    .map((l: any) => {
+      const status = getStatus(l.activeFollowUpDate);
+      return {
+        ...l,
+        orderDate: new Date(l.activeFollowUpDate).getTime(),
+        _status:
+          l.time &&
+          status === "TODAY" &&
+          l.time < new Date().toTimeString().slice(0, 5)
+            ? "OVERDUE"
+            : status,
+      };
+    })
     .sort((a: any, b: any) => {
       const order: Record<Status, number> = {
         OVERDUE: 0,
@@ -135,10 +154,7 @@ export function FollowUpBell({ onLeadClick }: Props) {
       };
       if (order[a._status as Status] !== order[b._status as Status])
         return order[a._status as Status] - order[b._status as Status];
-      return (
-        new Date(b.activeFollowUpDate).getTime() -
-        new Date(a.activeFollowUpDate).getTime()
-      );
+      return b.orderDate - a.orderDate;
     });
 
   const badgeCount = enriched.filter(
@@ -200,7 +216,7 @@ export function FollowUpBell({ onLeadClick }: Props) {
       <div className="bell-header">
         <span className="bell-header-title">
           <BellRing size={15} strokeWidth={2} aria-hidden="true" />
-          Follow-Ups
+          {onSelect ? "Project follow-ups" : "Follow-Ups"}
         </span>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           {badgeCount > 0 && (
@@ -248,7 +264,20 @@ export function FollowUpBell({ onLeadClick }: Props) {
         role="group"
         aria-label="Follow-up notifications"
       >
-        {displayItems.length === 0 ? (
+        {can("read") && reminders.isError && (
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => reminders.refetch()}
+          >
+            Project reminders unavailable. Retry
+          </button>
+        )}
+        {can("read") && reminders.isLoading && (
+          <span role="status">Loading project reminders…</span>
+        )}
+        {displayItems.length === 0 &&
+        !(can("read") && (reminders.isLoading || reminders.isError)) ? (
           <div className="bell-empty">
             <span className="bell-empty-icon" aria-hidden="true">
               <BellOff size={20} strokeWidth={1.75} />
@@ -267,10 +296,12 @@ export function FollowUpBell({ onLeadClick }: Props) {
                 onClick={() => {
                   trigger.current?.focus();
                   item.projectId
-                    ? setLocation(
-                        `/projects?project=${item.projectId}&tab=update`,
-                      )
-                    : onLeadClick(item.id);
+                    ? onSelect
+                      ? onSelect(item.projectId, trigger.current)
+                      : setLocation(
+                          `/projects?project=${item.projectId}&tab=update`,
+                        )
+                    : onLeadClick?.(item.id);
                   setOpen(false);
                 }}
                 className="bell-item"
@@ -294,7 +325,7 @@ export function FollowUpBell({ onLeadClick }: Props) {
                   {item.dealHandler && (
                     <span className="bell-item-meta bell-item-meta--user">
                       <User size={12} strokeWidth={2} aria-hidden="true" />
-                      <span>{resolveName(item.dealHandler)}</span>
+                      <span>{resolveName?.(item.dealHandler)}</span>
                     </span>
                   )}
                   <span className="bell-item-meta">
@@ -321,30 +352,36 @@ export function FollowUpBell({ onLeadClick }: Props) {
       <div className="bell-divider" />
 
       {/* Footer */}
-      <div className="bell-footer">
-        <button
-          onClick={() => {
-            setLocation("/follow-up");
-            setOpen(false);
-          }}
-          className="bell-cta"
-          type="button"
-        >
-          View Lead Follow-Ups
-          <ArrowRight size={14} strokeWidth={2} aria-hidden="true" />
-        </button>
-      </div>
+      {!onSelect && (
+        <div className="bell-footer">
+          <button
+            onClick={() => {
+              setLocation("/follow-up");
+              setOpen(false);
+            }}
+            className="bell-cta"
+            type="button"
+          >
+            View Lead Follow-Ups
+            <ArrowRight size={14} strokeWidth={2} aria-hidden="true" />
+          </button>
+        </div>
+      )}
     </>
   );
 
   return (
-    <div ref={ref} style={{ position: "relative", flexShrink: 0 }}>
+    <div className="bell-anchor" ref={ref} style={{ position: "relative", flexShrink: 0 }}>
       {/* ── Bell button ── */}
       <button
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          if (!open && can("read") && !reminders.isFetching)
+            void reminders.refetch();
+          setOpen((v) => !v);
+        }}
         ref={trigger}
         aria-expanded={open}
-        aria-label={`Follow-up notifications, ${badgeCount} urgent`}
+        aria-label={`${onSelect ? "Project follow-up" : "Follow-up"} notifications, ${badgeCount} urgent`}
         title="Follow-up notifications"
         className={`bell-trigger${open ? " bell-trigger--open" : ""}${badgeCount > 0 ? " bell-trigger--alert" : ""}`}
         style={{

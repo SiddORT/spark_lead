@@ -1,3 +1,4 @@
+import {CompactFilters} from "@/components/compact-filters";
 import * as apiKeys from "@workspace/api-client-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import {
@@ -823,7 +824,7 @@ export function Dashboard() {
             }}
           />
           <input
-            value={searchRaw}
+            aria-label="Search leads" value={searchRaw}
             onChange={e => setSearchRaw(e.target.value)}
             placeholder="Search by lead, company, service, handler, owner…"
             style={{
@@ -859,7 +860,7 @@ export function Dashboard() {
           )}
           {searchRaw && !isDebouncing && (
             <button
-              onClick={() => setSearchRaw("")}
+              aria-label="Clear search" onClick={() => setSearchRaw("")}
               style={{
                 position: "absolute", right: 8, top: "50%", transform: "translateY(-50%)",
                 background: "none", border: "none", cursor: "pointer",
@@ -873,6 +874,7 @@ export function Dashboard() {
         </div>
 
         {/* Custom dropdowns — right side, gap-3 between them */}
+        <CompactFilters count={[serviceFilter,companyFilter,typeFilter,stageFilter,outcomeFilter].filter(x=>x.length).length}>
         <FilterSelect
           value={serviceFilter}
           onChange={setServiceFilter}
@@ -912,6 +914,7 @@ export function Dashboard() {
           width={150}
         />
 
+        </CompactFilters>
         {/* Clear button + active count */}
         {hasFilters && (
           <button

@@ -5,7 +5,7 @@ import {
   pipelineStagesTable,
   pipelineStatusesTable,
 } from "@workspace/db";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, gte } from "drizzle-orm";
 import { requireAuth, requirePermission } from "../lib/auth";
 import type { AuthRequest } from "../lib/auth";
 import { subDays, format, startOfWeek, endOfWeek, subWeeks } from "date-fns";
@@ -14,8 +14,8 @@ const router = Router();
 
 router.get("/stats", requireAuth, requirePermission("reports", "read"), async (req: AuthRequest, res) => {
   try {
-    const leads = await db.select().from(leadsTable);
-    const statuses = await db.select().from(pipelineStatusesTable);
+    const leads = await db.select({pipelineStatusId:leadsTable.pipelineStatusId,createdAt:leadsTable.createdAt,updatedAt:leadsTable.updatedAt,resolvedAt:leadsTable.resolvedAt}).from(leadsTable);
+    const statuses = await db.select({id:pipelineStatusesTable.id,isWon:pipelineStatusesTable.isWon,isLost:pipelineStatusesTable.isLost}).from(pipelineStatusesTable);
 
     const totalLeads = leads.length;
 
@@ -64,10 +64,8 @@ router.get("/stats", requireAuth, requirePermission("reports", "read"), async (r
 
 router.get("/lead-trend", requireAuth, requirePermission("reports", "read"), async (req: AuthRequest, res) => {
   try {
-    const { subDays: sdFn, format: fmtFn } = await import("date-fns");
     const since = subDays(new Date(), 30);
-    const leads = await db.select().from(leadsTable);
-    const recent = leads.filter((l) => l.createdAt >= since);
+    const recent = await db.select({createdAt:leadsTable.createdAt}).from(leadsTable).where(gte(leadsTable.createdAt, since));
 
     const counts: Record<string, number> = {};
     for (let i = 0; i < 30; i++) {

@@ -1,3 +1,4 @@
+import { ExpandableText } from "../expandable-text";
 import { Files, TimelineFile } from "./files";
 import { Folder } from "lucide-react";
 import { Schedule, Reminders } from "./reminders";
@@ -64,7 +65,13 @@ function Fields({ items }: { items: Record<string, string | null> }) {
       {Object.entries(items).map(([k, v]) => (
         <div key={k}>
           <dt>{k}</dt>
-          <dd>{v || "—"}</dd>
+          <dd>
+            {v && (k === "Description" || k === "Closure note") ? (
+              <ExpandableText text={v} />
+            ) : (
+              v || "—"
+            )}
+          </dd>
         </div>
       ))}
     </dl>
@@ -153,12 +160,14 @@ function Progress({ p, steps }: Context) {
 export function ProjectPanel({
   id,
   suspended,
+  fromReminder,
   steps,
   close,
   viewLead,
 }: {
   id: string;
   suspended: boolean;
+  fromReminder?: boolean;
   steps: ProjectStep[];
   close: () => void;
   viewLead: (id: string) => void;
@@ -168,7 +177,10 @@ export function ProjectPanel({
   });
   const { hasPermission } = useAuth();
   const [tab, set] = useState(
-    new URLSearchParams(window.location.search).get("tab") === "update" ? 1 : 0,
+    fromReminder ||
+      new URLSearchParams(window.location.search).get("tab") === "update"
+      ? 1
+      : 0,
   );
   const [draft, setDraft] = useState<Draft | null>(null);
   const source = useRef<HTMLButtonElement>(null);
@@ -226,7 +238,7 @@ export function ProjectPanel({
                 <strong>Value: {money(s.finalValue)}</strong>
                 {p.canViewLead && (
                   <button
-                    className="pj-link"
+                    className="pj-link pj-source"
                     ref={source}
                     onClick={() => {
                       returning.current = true;
@@ -580,7 +592,7 @@ function Update({
         </fieldset>
       )}
       {active && <Reminders p={p} />}
-      {active && can("timeline") && <Events key={p.revision} p={p} />}
+      {active && can("timeline") && <Events p={p} />}
     </div>
   );
 }
@@ -593,7 +605,7 @@ function More({ children }: { children: React.ReactNode }) {
         aria-expanded={open}
         onClick={() => set(!open)}
       >
-        {open ? "View Less" : "View More"}
+        {open ? "Hide conversion details" : "Show conversion details"}
       </button>
       {open && <div className="pj-reveal">{children}</div>}
     </>
@@ -650,25 +662,29 @@ function Events({ p, timeline = false }: { p: Project; timeline?: boolean }) {
             const body = (
               <>
                 {e.kind !== "Progress" && <strong>{e.kind}</strong>}
+                {e.kind === "Progress" && changed && (
+                  <strong>Project progress changed</strong>
+                )}
+                {(e.stage || e.status) && e.note && (
+                  <small className="pj-context">
+                    {[e.stage, e.status].filter(Boolean).join(" · ")}
+                  </small>
+                )}
                 {changed &&
                   [
                     ["Stage", e.oldStage, e.stage],
                     ["Status", e.oldStatus, e.status],
-                  ].map(([label, prev, next]) => (
-                    <div key={label} className="pj-row flex-wrap">
-                      {label}
-                      <span className="pj-chip">{prev || "Unassigned"}</span>
-                      <ArrowRight size={13} />
-                      <span className="pj-chip">{next || "Unassigned"}</span>
-                    </div>
-                  ))}
-                {e.note && (
-                  <p
-                    style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
-                  >
-                    {e.note}
-                  </p>
-                )}
+                  ]
+                    .filter(([, prev, next]) => prev !== next)
+                    .map(([label, prev, next]) => (
+                      <div key={label} className="pj-row flex-wrap">
+                        {label}
+                        <span className="pj-chip">{prev || "Unassigned"}</span>
+                        <ArrowRight size={13} />
+                        <span className="pj-chip">{next || "Unassigned"}</span>
+                      </div>
+                    ))}
+                {e.note && <ExpandableText text={e.note} />}
                 {e.documentId && <TimelineFile p={p} id={e.documentId} />}
               </>
             );
@@ -687,20 +703,7 @@ function Events({ p, timeline = false }: { p: Project; timeline?: boolean }) {
                   <strong>{e.actor}</strong>
                   <small>{date(e.createdAt)}</small>
                 </div>
-                {timeline ? (
-                  <>
-                    <strong>
-                      {e.kind !== "Progress"
-                        ? e.kind
-                        : changed
-                          ? "Project progress changed"
-                          : "Progress note added"}
-                    </strong>
-                    <More>{body}</More>
-                  </>
-                ) : (
-                  body
-                )}
+                {body}
               </article>
             );
           })}

@@ -58,3 +58,23 @@ test("only one active reminder per recipient and time", () => {
   schedule([r], { ...other, time: "" });
   schedule([{ ...r, state: "Completed" }], other);
 });
+
+import { legacyContext, due } from "./lib/project-reminders";
+test("legacy follow-up resolution rejects missing, conflicting and ambiguous history", () => {
+  const r = {
+    id: randomUUID(),
+    date: "2026-12-19",
+    time: "15:30",
+    assignee: randomUUID(),
+    state: "Completed",
+    note: "Original note",
+    name: "Test",
+  };
+  const resolve = (items: (typeof r)[]) =>
+    legacyContext(items, "Follow-up completed", due(r));
+  assert.equal(resolve([r])?.note, r.note);
+  assert.equal(resolve([]), undefined);
+  assert.equal(resolve([{ ...r, state: "Cancelled" }]), undefined);
+  assert.equal(resolve([{ ...r, time: "13:40" }]), undefined);
+  assert.equal(resolve([r, { ...r, id: randomUUID() }]), undefined);
+});

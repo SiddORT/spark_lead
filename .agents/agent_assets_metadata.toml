@@ -105,3 +105,17 @@ mtime_ms = 1797661756582
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/b0e02c7d-322e-4138-90d1-27c4103d4126/d533d84a-a7c6-484d-a1bd-84e9cd15a8eb"
 storage_version_token = "1797661766347678"
 content_type = "text/html"
+
+[[outputs]]
+id = "RZ2onqs-HyZyxtLVzAPSM"
+uri = "file://generated-artifacts/SparkLead-Refinement-Report.html"
+type = "html"
+title = "SparkLead refinement and regression report"
+description = "Implementation, workflow results, 14 browser captures, performance measurements, data verification and remaining limits."
+logical_id = "b3d63a50-4496-4439-8567-3d4ecae71ac0"
+content_hash = "sha256:c8fc5cd39b1f6b5ca55bbd9fc0efcdff3a1d4be464fc4887077d3fda9f333081"
+size = 1014252
+mtime_ms = 1797665940832
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/b3d63a50-4496-4439-8567-3d4ecae71ac0/30699485-c262-43cf-933a-f49499112a39"
+storage_version_token = "1797665951872465"
+content_type = "text/html"

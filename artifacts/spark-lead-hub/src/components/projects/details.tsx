@@ -36,7 +36,7 @@ export function People({
   }
   return (
     <div
-      className="pj-stack"
+      className="pj-stack pj-picker"
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) {
           toggle(false);
@@ -76,7 +76,7 @@ export function People({
       >
         <small role="status">
           {choices.some(matches)
-            ? `${choices.filter(matches).length} matches`
+            ? `${choices.filter(matches).length} ${choices.filter(matches).length === 1 ? "match" : "matches"}`
             : "No matching people"}
         </small>
         <button

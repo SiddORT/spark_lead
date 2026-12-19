@@ -3873,7 +3873,7 @@ a:hover { opacity: 0.85; }
 
   /* Page header: actions go full width below title */
   .page-header > .page-actions,
-  .page-header > div:last-child:not(:first-child) {
+  .page-header > div:last-child:not(:first-child):not(.bell-anchor) {
     width: 100%;
   }
   .page-actions { width: 100%; }
@@ -4256,3 +4256,23 @@ body { overflow-x: hidden; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+.readable-copy,.readable-body{display:block;min-width:0;max-width:100%;overflow-wrap:anywhere}
+.readable-body{line-height:1.55;white-space:pre-wrap}
+.readable-body[data-open=false]{max-height:3lh;overflow:hidden}
+.readable-copy>button{display:block;min-height:30px;color:var(--teal);font-size:var(--text-xs);font-style:normal;font-weight:600;cursor:pointer}
+.readable-copy>button:hover{text-decoration:underline}
+.readable-copy>button:focus-visible,.bell-trigger:focus-visible,.pj button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+input:is([type=date],[type=time],[type=datetime-local]){color-scheme:dark}
+[data-theme=light] input:is([type=date],[type=time],[type=datetime-local]){color-scheme:light}
+@media (pointer:coarse){.readable-copy>button{min-height:42px}}
+.dashboard-filter-bar .compact-filter-toggle{display:none}
+.compact-filter-fields{display:contents}
+@media(max-width:1024px){
+ .dashboard-filter-bar .compact-filter-toggle{display:inline-flex;min-height:42px}
+ .dashboard-filter-bar .compact-filter-fields{flex:1 0 100%;display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr))}
+ .dashboard-filter-bar .compact-filter-fields>div{width:100%!important;min-width:0}
+ .dashboard-filter-bar .compact-filter-fields[data-expanded=false]{display:none}
+ .compact-filter-fields>div>div{max-width:100%}
+}
+.dashboard-filter-bar button:focus-visible{outline:2px solid var(--teal)!important;outline-offset:-2px}
+.sheet-lead-meta .sheet-value-chip{padding:3px 7px;border-radius:6px;line-height:1.4;overflow-wrap:anywhere}

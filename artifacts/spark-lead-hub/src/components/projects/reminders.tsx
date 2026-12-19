@@ -1,3 +1,4 @@
+import { ExpandableText } from "../expandable-text";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Project, ProjectProgress } from "@workspace/api-client-react";
@@ -102,7 +103,7 @@ export function Reminders({ p }: { p: Project }) {
             <strong>
               Follow-up · {formatShortDate(r.date)} {r.time} · {r.name}
             </strong>
-            {r.note && <p>{r.note}</p>}
+            {r.note && <ExpandableText text={r.note} />}
             {can("manage_followups") &&
               (form && id === r.id ? (
                 <>

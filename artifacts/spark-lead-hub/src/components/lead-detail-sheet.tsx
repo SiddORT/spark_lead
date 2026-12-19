@@ -1,3 +1,4 @@
+import {ExpandableText} from "./expandable-text";
 import {useDelivery} from './projects/data';
 import {useQuery} from '@tanstack/react-query';
 import { calendarDate } from "@/lib/utils";
@@ -363,7 +364,7 @@ function NotesSection({ leadId }: { leadId: string }) {
                   )}
                 </div>
               </div>
-              <p className="note-content">{n.content}</p>
+              <ExpandableText className="note-content" text={n.content}/>
             </div>
           ))
         )}
@@ -1256,8 +1257,8 @@ function TimelineTab({ leadId }: { leadId: string }) {
                   <strong>{a.actorName}</strong>
                   <span style={{ color: "var(--text-secondary)" }}> added a note</span>
                   {a.noteContent && (
-                    <div style={{ marginTop: 6, padding: "6px 10px", background: "hsl(220 20% 10%)", borderLeft: "2px solid hsl(196 100% 46% / 0.4)", borderRadius: "0 4px 4px 0", fontSize: "var(--text-xs)", color: "var(--text-secondary)", fontStyle: "italic", lineHeight: 1.5 }}>
-                      "{a.noteContent}"
+                    <div style={{ marginTop: 6, padding: "6px 10px", background: "var(--bg-subtle)", borderLeft: "2px solid hsl(196 100% 46% / 0.4)", borderRadius: "0 4px 4px 0", fontSize: "var(--text-xs)", color: "var(--text-secondary)", fontStyle: "italic", lineHeight: 1.5 }}>
+                      <ExpandableText text={a.noteContent}/>
                     </div>
                   )}
                   {a.newValue && (

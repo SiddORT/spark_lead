@@ -1,3 +1,4 @@
+import { ProjectBell } from "@/components/follow-up-bell";
 import { localDay } from "@/components/projects/data";
 import { formatShortDate } from "@/lib/utils";
 import { useState, useEffect, useRef } from "react";
@@ -35,6 +36,38 @@ export function Projects() {
     return () => clearTimeout(t);
   }, [search, filters.q]);
   const [expanded, toggle] = useState(false);
+  const [fromReminder, setFromReminder] = useState(false);
+  const anchor = useRef<HTMLButtonElement>(null),
+    toolbar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!expanded) return;
+    function outside(event: Event) {
+      const el = event.target;
+      if (
+        el instanceof Element &&
+        !toolbar.current?.contains(el) &&
+        !el.closest(".cselect-portal-panel")
+      )
+        toggle(false);
+    }
+    function escape(e: KeyboardEvent) {
+      if (
+        e.key === "Escape" &&
+        !document.querySelector(".cselect-portal-panel")
+      ) {
+        toggle(false);
+        anchor.current?.focus();
+      }
+    }
+    document.addEventListener("keydown", escape, true);
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    return () => {
+      document.removeEventListener("keydown", escape, true);
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+    };
+  }, [expanded]);
   const active = [
     filters.company,
     filters.service,
@@ -121,7 +154,7 @@ export function Projects() {
   );
   return (
     <div className="page pj">
-      <div className="page-header">
+      <div className="page-header pj-heading">
         <div>
           <h1 className="page-title flex items-center gap-3">
             <FolderKanban color="var(--teal)" />
@@ -131,6 +164,13 @@ export function Projects() {
             Manage and track the progress of successfully acquired projects.
           </p>
         </div>
+        <ProjectBell
+          onSelect={(project, trigger) => {
+            opener.current = trigger;
+            setFromReminder(true);
+            select(project);
+          }}
+        />
       </div>
       {data?.summary && (
         <dl
@@ -152,7 +192,7 @@ export function Projects() {
           ))}
         </dl>
       )}
-      <div className="pj-box pj-filter">
+      <div ref={toolbar} className="pj-box pj-filter">
         <label className="pj-row">
           <Search size={17} />
           <input
@@ -164,19 +204,30 @@ export function Projects() {
         </label>
         <button
           className="btn btn-secondary pj-toggle"
+          ref={anchor}
           aria-expanded={expanded}
           aria-controls="project-filters"
-          onClick={() => toggle(!expanded)}
+          onClick={() => {
+            if (
+              !expanded &&
+              anchor.current!.getBoundingClientRect().bottom >
+                window.innerHeight * 0.55
+            )
+              toolbar.current?.scrollIntoView({ block: "start" });
+            toggle(!expanded);
+          }}
         >
-          <SlidersHorizontal size={16} /> Filters{active ? ` (${active})` : ""}
+          <SlidersHorizontal size={16} /> Filter{active ? ` (${active})` : ""}
         </button>
         <div
           id="project-filters"
           className="pj-options"
           data-expanded={expanded}
         >
+          <h3>Client & service</h3>
           {options("company", "All Companies", data?.companies)}
           {options("service", "All Services", data?.services)}
+          <h3>Project delivery</h3>
           {options("stage", "All Stages")}
           {options("status", "All Statuses")}
           {(["deliveryOwner", "team"] as const).map((k) => {
@@ -221,6 +272,7 @@ export function Projects() {
               {k === "overdue" ? "Overdue" : "Unassigned"}
             </button>
           ))}
+          <h3>Original lead</h3>
           {options("owner", "Lead owner", data?.owners)}
           {options("handler", "Deal handler", data?.handlers)}
           <button
@@ -235,7 +287,16 @@ export function Projects() {
               go(1);
             }}
           >
-            Clear filters
+            Clear All
+          </button>
+          <button
+            className="btn btn-primary"
+            onClick={() => {
+              toggle(false);
+              anchor.current?.focus();
+            }}
+          >
+            Done
           </button>
         </div>
       </div>
@@ -378,10 +439,12 @@ export function Projects() {
       {id && (
         <ProjectPanel
           key={id}
+          fromReminder={fromReminder}
           suspended={!!lead}
           id={id}
           steps={steps}
           close={() => {
+            setFromReminder(false);
             select("");
             if (window.location.search)
               window.history.replaceState(null, "", window.location.pathname);

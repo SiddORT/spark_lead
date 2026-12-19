@@ -4,6 +4,8 @@ import {
   due,
   schedule,
   remindersFor,
+  reminderContext,
+  legacyContext,
 } from "../lib/project-reminders";
 import { Router, type ErrorRequestHandler } from "express";
 import { and, eq, sql, desc, type SQL } from "drizzle-orm";
@@ -335,6 +337,7 @@ router.post(
         409,
       );
       const before = due(r);
+      const context = await reminderContext(tx, p.id, [r]);
       ensure(
         ["Completed", "Cancelled", "Rescheduled"].includes(b.action),
         "Choose an action.",
@@ -360,7 +363,14 @@ router.post(
         p,
         b.requestId,
         "Follow-up " + b.action.toLowerCase(),
-        before + (b.action === "Rescheduled" ? " → " + due(r) : ""),
+        [
+          "Scheduled: " +
+            before +
+            (b.action === "Rescheduled" ? " → " + due(r) : ""),
+          context(r),
+        ]
+          .filter(Boolean)
+          .join("\n"),
         { reminders: p.reminders },
       );
     });
@@ -407,19 +417,15 @@ router.get(
   async (req: AuthRequest, res) => {
     const id = checkId(req.params.id);
     const q = api.GetProjectHistoryQueryParams.parse(req.query);
-    if (
-      !(
-        await db
-          .select({ id: p.id })
-          .from(p)
-          .where(and(eq(p.id, id), access(req.user!)))
-      )[0]
-    )
-      throw notFound();
+    const [visible] = await db
+      .select({ reminders: p.reminders })
+      .from(p)
+      .where(and(eq(p.id, id), access(req.user!)));
+    if (!visible) throw notFound();
     const rows = await db
       .select({ event: events, avatar: usersTable.avatarUrl })
       .from(events)
-      .innerJoin(usersTable, eq(events.actorId, usersTable.id))
+      .leftJoin(usersTable, eq(events.actorId, usersTable.id))
       .where(
         and(
           eq(events.projectId, id),
@@ -431,6 +437,24 @@ router.get(
       .orderBy(desc(events.revision))
       .limit(21)
       .offset((pageNumber(q.page) - 1) * 20);
+    const reminders = visible.reminders as api.ProjectRemindersItem[];
+    const legacy = rows.flatMap(({ event }) => {
+      const r = legacyContext(reminders, event.kind, event.note);
+      return r ? [{ event, r }] : [];
+    });
+    if (legacy.length) {
+      const context = await db.transaction((tx) =>
+        reminderContext(
+          tx,
+          id,
+          legacy.map((x) => x.r),
+        ),
+      );
+      for (const { event, r } of legacy)
+        event.note = ["Scheduled: " + event.note, context(r)]
+          .filter(Boolean)
+          .join("\n");
+    }
     res.json(
       api.GetProjectHistoryResponse.parse({
         rows: rows.slice(0, 20).map(({ event, avatar }) => ({

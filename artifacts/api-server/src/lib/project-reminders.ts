@@ -56,11 +56,16 @@ export async function remindersFor(
   if (terminal(life)) {
     ensure(!b.followDate, "Terminal projects cannot schedule follow-ups.");
     const cancelled = reminders.filter((r) => r.state === "Active");
+    const context = await reminderContext(tx, p.id, cancelled);
     for (const r of cancelled) r.state = "Cancelled";
     return {
       reminders,
       notice: cancelled
-        .map((r) => `System · cancelled follow-up ${due(r)}`)
+        .map((r) =>
+          [`System · cancelled follow-up ${due(r)}`, context(r)]
+            .filter(Boolean)
+            .join("\n"),
+        )
         .join("\n"),
     };
   }
@@ -83,4 +88,48 @@ export async function remindersFor(
   schedule(reminders, r);
   reminders.push(r);
   return { reminders, notice: `Follow-up scheduled: ${due(r)}` };
+}
+
+// The schedule event and its reminder share an immutable request ID. Never
+// substitute live project labels for missing historical labels.
+export async function reminderContext(
+  tx: Tx,
+  projectId: string,
+  items: Reminder[],
+) {
+  const labels = new Map<string, string>();
+  if (items.length) {
+    const rows = await tx.execute<{
+      id: string;
+      stage: string | null;
+      status: string | null;
+    }>(
+      sql`select id,stage,status from project_events where project_id=${projectId} and id in (${sql.join(
+        items.map((r) => sql`${r.id}`),
+        sql`, `,
+      )})`,
+    );
+    for (const row of rows.rows) {
+      const pair = [row.stage, row.status].filter(Boolean).join(" · ");
+      if (pair) labels.set(row.id, pair);
+    }
+  }
+  return (r: Reminder) =>
+    [labels.has(r.id) ? `When scheduled: ${labels.get(r.id)}` : "", r.note]
+      .filter(Boolean)
+      .join("\n");
+}
+
+// Older completion records only contain the exact saved due text. Resolve
+// only the one-to-one case; never guess among multiple identical reminders.
+export function legacyContext(items: Reminder[], kind: string, note: string) {
+  const state =
+    kind === "Follow-up completed"
+      ? "Completed"
+      : kind === "Follow-up cancelled"
+        ? "Cancelled"
+        : null;
+  if (!state) return;
+  const matches = items.filter((r) => r.state === state && due(r) === note);
+  return matches.length === 1 ? matches[0] : undefined;
 }

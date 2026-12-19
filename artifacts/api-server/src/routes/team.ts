@@ -17,27 +17,25 @@ import {
   accessRequestsTable,
   auditLogTable,
 } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { requireAuth, requireAdmin } from "../lib/auth";
 import type { AuthRequest } from "../lib/auth";
 import { sendPasswordSetupEmail } from "../lib/email";
 
 const router = Router();
 
+// Preserve the existing single-role lookup even on older databases where
+// user_roles.user_id has no uniqueness constraint. No per-user round trips.
+const directoryFields = {
+  id: usersTable.id,
+  displayName: usersTable.displayName,
+  email: usersTable.email,
+  role: sql<string>`coalesce((select r.role::text from user_roles r where r.user_id="users"."id" limit 1), 'member')`,
+};
+
 router.get("/users", requireAuth, async (req: AuthRequest, res) => {
   try {
-    const users = await db.select().from(usersTable).orderBy(usersTable.displayName);
-    const result = await Promise.all(
-      users.map(async (u) => {
-        const roleRow = await db.select().from(userRolesTable).where(eq(userRolesTable.userId, u.id)).limit(1);
-        return {
-          id: u.id,
-          displayName: u.displayName,
-          email: u.email,
-          role: roleRow[0]?.role || "member",
-        };
-      })
-    );
+    const result = await db.select(directoryFields).from(usersTable).orderBy(usersTable.displayName);
     res.json(result);
   } catch (err) {
     req.log.error({ err }, "Get users map error");
@@ -47,22 +45,17 @@ router.get("/users", requireAuth, async (req: AuthRequest, res) => {
 
 router.get("/members", requireAuth, async (req: AuthRequest, res) => {
   try {
-    const users = await db.select().from(usersTable).orderBy(usersTable.displayName);
-    const result = await Promise.all(
-      users.map(async (u) => {
-        const roleRow = await db.select().from(userRolesTable).where(eq(userRolesTable.userId, u.id)).limit(1);
-        const wl = await db.select().from(whitelistedUsersTable).where(eq(whitelistedUsersTable.email, u.email)).limit(1);
-        return {
-          id: u.id,
-          email: u.email,
-          displayName: u.displayName,
-          avatarUrl: u.avatarUrl,
-          role: roleRow[0]?.role || "member",
-          whitelistStatus: wl[0]?.status || "active",
-          joinedAt: u.createdAt.toISOString(),
-        };
-      })
-    );
+    const result = await db.select({
+      id: directoryFields.id,
+      email: directoryFields.email,
+      displayName: directoryFields.displayName,
+      avatarUrl: usersTable.avatarUrl,
+      role: directoryFields.role,
+      whitelistStatus: sql<string>`coalesce(${whitelistedUsersTable.status}::text, 'active')`,
+      joinedAt: usersTable.createdAt,
+    }).from(usersTable)
+      .leftJoin(whitelistedUsersTable, eq(whitelistedUsersTable.email,usersTable.email))
+      .orderBy(usersTable.displayName);
     res.json(result);
   } catch (err) {
     req.log.error({ err }, "Get members error");
