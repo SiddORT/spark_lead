@@ -1,5 +1,7 @@
 import * as apiKeys from "@workspace/api-client-react";
-import { useState, useEffect } from "react";
+import { useAuth } from "@/components/auth-provider";
+import { clearLeadDraft, readLeadDraft, saveLeadDraft } from "@/lib/new-lead-draft";
+import { useState, useEffect, useRef } from "react";
 import {
   useCreateLead, useGetServices, useGetServiceCompanies,
   useGetTeamMembers, useCreateService, useLinkServiceCompanies,
@@ -148,24 +150,41 @@ export function NewLead() {
     }
   };
 
-  const [isDuplicate, setIsDuplicate] = useState(false);
-  const [formData, setFormData] = useState<any>({
-    leadName: "",
-    description: "",
-    company: "",
-    leadType: "cold",
-    contactEmail: "",
-    phone: "",
-    serviceId: "",
-    leadOwner: "",
-    dealHandler: "",
-    dealValue: "",
-    nextAction: "",
-    followUpDate: getDefaultFollowUpDate(),
-    companyIds: [],
-    pipelineStageId: "",
-    pipelineStatusId: "",
+  const { user } = useAuth();
+  const userId = user?.id;
+  const [initial] = useState(() => {
+    const defaults = {
+      leadName: "",
+      description: "",
+      company: "",
+      leadType: "cold",
+      contactEmail: "",
+      phone: "",
+      serviceId: "",
+      leadOwner: "",
+      dealHandler: "",
+      dealValue: "",
+      nextAction: "",
+      followUpDate: getDefaultFollowUpDate(),
+      companyIds: [],
+      pipelineStageId: "",
+      pipelineStatusId: "",
+    };
+    return readLeadDraft(userId, defaults) ?? { fields: defaults, duplicate: false };
   });
+  const [isDuplicate, setIsDuplicate] = useState(initial.duplicate);
+  const [formData, setFormData] = useState<any>(initial.fields);
+  const editing = useRef(false);
+  useEffect(() => {
+    if (editing.current) saveLeadDraft(userId, formData, isDuplicate);
+  }, [formData, isDuplicate, userId]);
+
+  const discard = () => {
+    editing.current = false;
+    clearLeadDraft();
+    setLocation("/");
+  };
+
 
   // Pre-fill form when duplicating an existing lead
   useEffect(() => {
@@ -174,6 +193,7 @@ export function NewLead() {
     sessionStorage.removeItem("slh_duplicate_lead");
     try {
       const src = JSON.parse(raw);
+      editing.current = true;
       setFormData((prev: any) => ({
         ...prev,
         leadName:        src.leadName ? `${src.leadName} (Copy)` : "",
@@ -199,7 +219,10 @@ export function NewLead() {
     query: { queryKey: apiKeys.getGetServiceCompaniesQueryKey(formData.serviceId), enabled: !!formData.serviceId },
   });
 
-  const set = (key: string, value: any) => setFormData((f: any) => ({ ...f, [key]: value }));
+  const set = (key: string, value: any) => {
+    editing.current = true;
+    setFormData((f: any) => ({ ...f, [key]: value }));
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -208,7 +231,7 @@ export function NewLead() {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getGetLeadsQueryKey() });
         toast.success("Lead created successfully");
-        setLocation("/");
+        discard();
       },
       onError: (err: any) => toast.error(err.message || "Failed to create lead"),
     });
@@ -226,7 +249,7 @@ export function NewLead() {
       {/* Back link */}
       <div style={{ width: "100%", maxWidth: 720, marginBottom: "var(--space-5)" }}>
         <button
-          onClick={() => setLocation("/")}
+          onClick={discard}
           style={{
             display: "inline-flex", alignItems: "center", gap: "var(--space-2)",
             background: "none", border: "none", cursor: "pointer",
@@ -522,7 +545,7 @@ export function NewLead() {
           }}>
             <button
               type="button"
-              onClick={() => setLocation("/")}
+              onClick={discard}
               style={{
                 height: 42, padding: "0 20px",
                 background: "transparent",

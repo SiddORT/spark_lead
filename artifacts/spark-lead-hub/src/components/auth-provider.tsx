@@ -1,3 +1,4 @@
+import { clearLeadDraft } from "@/lib/new-lead-draft";
 import { Timer } from "lucide-react";
 import * as apiKeys from "@workspace/api-client-react";
 import { useEffect, useRef, useCallback, useState, ReactNode } from "react";
@@ -86,6 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const lostRead = Object.keys(prev).filter(
         (r) => prev[r]?.read === true && curr[r]?.read !== true
       );
+      if (prev.leads?.create && !curr.leads?.create) clearLeadDraft();
       if (lostRead.length) {
         queryClient.removeQueries({
           predicate: (q) => {
@@ -120,6 +122,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearAllTimers();
     setShowWarning(false);
     setCountdown(Math.floor(WARN_BEFORE / 1000));
+    clearLeadDraft();
     queryClient.clear();
     setToken(null);
     try { localStorage.removeItem(ACTIVITY_KEY); } catch {}
@@ -170,7 +173,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         prevPermsRef.current = undefined;
         queryClient.clear();
         setTokenState(current);
-        if (!current) setLocation('/auth');
+        if (!current) {
+          clearLeadDraft();
+          setLocation('/auth');
+        }
       }
       if (e.key === ACTIVITY_KEY && e.newValue) {
         // Activity recorded in another tab — dismiss our warning if up
