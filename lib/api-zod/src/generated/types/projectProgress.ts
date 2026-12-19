@@ -14,4 +14,10 @@ export interface ProjectProgress {
   revision: number;
   note: string;
   requestId: string;
+  reason?: string;
+  completion?: string;
+  reopen?: boolean;
+  followDate?: string;
+  followTime?: string;
+  assignedTo?: string;
 }

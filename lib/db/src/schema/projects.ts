@@ -29,6 +29,7 @@ export const projectStatuses = pgTable(
     stageId: uuid("stage_id")
       .notNull()
       .references(() => projectStages.id),
+    lifecycle: text("lifecycle").notNull().default("Ongoing"),
     initial: boolean("initial").notNull().default(false),
   },
   (t) => [
@@ -50,6 +51,8 @@ export const projects = pgTable(
       .references(() => leadsTable.id, { onDelete: "restrict" }),
     ownerId: text("owner_id"),
     handlerId: text("handler_id"),
+    delivery: jsonb("delivery").notNull().default({}),
+    reminders: jsonb("reminders").notNull().default([]),
     snapshot: jsonb("snapshot").notNull(),
     stageId: uuid("stage_id").references(() => projectStages.id),
     statusId: uuid("status_id"),
@@ -89,8 +92,16 @@ export const projectEvents = pgTable(
     oldStatus: text("old_status"),
     stage: text("stage"),
     status: text("status"),
+    kind: text("kind").notNull().default("Progress"),
+    documentId: uuid("document_id"),
     note: text("note").notNull(),
     createdAt: stamp("created_at"),
   },
   (t) => [unique().on(t.projectId, t.revision)],
 );
+
+export const projectDocuments = pgTable("project_documents", {
+  id: uuid("id").primaryKey(), projectId: uuid("project_id").notNull().references(()=>projects.id),
+  name: text("name").notNull(), size: integer("size").notNull(), mime: text("mime").notNull(),
+  uploader: text("uploader").notNull(), createdAt: stamp("created_at"),
+}, t=>[index("project_documents_project").on(t.projectId)]);

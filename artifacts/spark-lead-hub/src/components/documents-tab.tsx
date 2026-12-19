@@ -17,14 +17,14 @@ const STORAGE_BASE = `${BASE_URL}/api/storage`;
 export { DocumentAction } from './document-action';
 import { DocumentAction } from './document-action';
 
-function formatFileSize(bytes: number | null | undefined): string {
+export function formatFileSize(bytes: number | null | undefined): string {
   if (bytes == null) return "";
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function getFileTypeMeta(
+export function getFileTypeMeta(
   mimeType: string | null | undefined,
   fileName: string | null | undefined,
 ): { Icon: LucideIcon; className: string; label: string } {

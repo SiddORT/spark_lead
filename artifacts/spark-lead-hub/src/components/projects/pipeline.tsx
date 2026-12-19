@@ -171,6 +171,26 @@ export function ProjectPipeline({ tabs }: { tabs: React.ReactNode }) {
           </div>
           {draft.stageId && (
             <label>
+              Lifecycle
+              <select
+                className="field-input"
+                value={draft.lifecycle || "Ongoing"}
+                onChange={(e) => set({ ...draft, lifecycle: e.target.value })}
+              >
+                {[
+                  "Ongoing",
+                  "On Hold",
+                  "Completed",
+                  "Terminated",
+                  "Cancelled",
+                ].map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {draft.stageId && (
+            <label>
               <input
                 type="checkbox"
                 checked={!!draft.initial}
@@ -258,7 +278,9 @@ export function ProjectPipeline({ tabs }: { tabs: React.ReactNode }) {
                           {t.initial && (
                             <span className="pj-chip">Initial</span>
                           )}
-                          <small>{t.description}</small>
+                          <small>
+                            {t.lifecycle} · {t.description}
+                          </small>
                         </div>
                         {controls(t)}
                       </div>

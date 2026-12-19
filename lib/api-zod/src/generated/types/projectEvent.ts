@@ -21,4 +21,7 @@ export interface ProjectEvent {
   /** @nullable */
   status: string | null;
   note: string;
+  kind?: string;
+  /** @nullable */
+  documentId?: string | null;
 }

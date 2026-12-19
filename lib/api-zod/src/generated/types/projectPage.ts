@@ -6,6 +6,8 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { Project } from "./project";
+import type { ProjectPagePeopleItem } from "./projectPagePeopleItem";
+import type { ProjectPageSummary } from "./projectPageSummary";
 
 export interface ProjectPage {
   rows: Project[];
@@ -14,4 +16,6 @@ export interface ProjectPage {
   services: string[];
   owners: string[];
   handlers: string[];
+  summary?: ProjectPageSummary;
+  people?: ProjectPagePeopleItem[];
 }

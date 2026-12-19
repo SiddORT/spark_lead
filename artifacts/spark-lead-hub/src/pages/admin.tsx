@@ -156,7 +156,7 @@ export function Permissions() {
               <tbody>
                 {Object.entries(actions).map(([action, rolePerms]: [string, any]) => (
                   <tr key={action}>
-                    <td style={{ textAlign: "left", color: "var(--text-secondary)", textTransform: "capitalize", fontWeight: 500 }}>{action}</td>
+                    <td style={{ textAlign: "left", color: "var(--text-secondary)", textTransform: "capitalize", fontWeight: 500 }}>{action.replaceAll("_", " ")}</td>
                     <td style={{ textAlign: "center" }}>
                       <Switch checked disabled title="Admin always has full access" />
                     </td>
@@ -168,13 +168,14 @@ export function Permissions() {
                       const isSaving = saving === key;
 
                       // Dependency rule: write/delete/export requires read to be ON
-                      const readBlocked = READ_DEPENDENTS.includes(action) && isReadBlocked(resource, r);
+                      const readBlocked = (READ_DEPENDENTS.includes(action) || (resource === "projects" && action !== "read")) && isReadBlocked(resource, r);
                       const isDisabled = isSaving || !!saving || readBlocked;
 
                       return (
                         <td key={r} style={{ textAlign: "center" }}>
                           <div style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-1)" }}>
                             <Switch
+                              aria-label={`${r} ${resource} ${action}`}
                               checked={perm.allowed}
                               onCheckedChange={() => handleToggle(perm)}
                               disabled={isDisabled}

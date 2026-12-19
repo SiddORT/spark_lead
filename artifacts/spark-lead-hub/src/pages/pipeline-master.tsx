@@ -288,7 +288,7 @@ function LeadPipeline({tabs}:{tabs:React.ReactNode}) {
                           stageId={stage.id}
                           initial={status}
                           onSave={async (data) => {
-                            await updateStatus.mutateAsync({ id: status.id, data });
+                            try{await updateStatus.mutateAsync({ id: status.id, data });}catch(e){toast.info((e as Error).message);return;}
                             setEditingStatusId(null);
                             toast.success("Status updated");
                           }}

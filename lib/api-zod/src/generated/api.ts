@@ -15,6 +15,7 @@ export const GetProjectPipelineResponseItem = zod.object({
   position: zod.number(),
   stageId: zod.string().nullable(),
   initial: zod.boolean(),
+  lifecycle: zod.string().optional(),
 });
 export const GetProjectPipelineResponse = zod.array(
   GetProjectPipelineResponseItem,
@@ -30,6 +31,7 @@ export const ConfigureProjectBody = zod.object({
   position: zod.number().optional(),
   initial: zod.boolean().optional(),
   remove: zod.boolean().optional(),
+  lifecycle: zod.string().optional(),
 });
 
 export const ConfigureProjectResponseItem = zod.object({
@@ -40,6 +42,7 @@ export const ConfigureProjectResponseItem = zod.object({
   position: zod.number(),
   stageId: zod.string().nullable(),
   initial: zod.boolean(),
+  lifecycle: zod.string().optional(),
 });
 export const ConfigureProjectResponse = zod.array(ConfigureProjectResponseItem);
 
@@ -55,6 +58,12 @@ export const GetProjectsQueryParams = zod.object({
   direction: zod.coerce.string().optional(),
   page: zod.coerce.number().optional(),
   size: zod.coerce.number().optional(),
+  deliveryOwner: zod.coerce.string().optional(),
+  team: zod.coerce.string().optional(),
+  lifecycle: zod.coerce.string().optional(),
+  overdue: zod.coerce.string().optional(),
+  unassigned: zod.coerce.string().optional(),
+  today: zod.coerce.string().optional(),
 });
 
 export const GetProjectsResponse = zod.object({
@@ -92,6 +101,45 @@ export const GetProjectsResponse = zod.object({
         initialStatus: zod.string().nullable(),
       }),
       canViewLead: zod.boolean(),
+      delivery: zod
+        .object({
+          name: zod.string().optional(),
+          description: zod.string().optional(),
+          plannedStart: zod.string().optional(),
+          actualStart: zod.string().optional(),
+          target: zod.string().optional(),
+          completion: zod.string().optional(),
+          lifecycle: zod.string().optional(),
+          owner: zod
+            .object({
+              id: zod.string(),
+              name: zod.string(),
+            })
+            .optional(),
+          team: zod
+            .array(
+              zod.object({
+                id: zod.string(),
+                name: zod.string(),
+              }),
+            )
+            .optional(),
+        })
+        .optional(),
+      reminders: zod
+        .array(
+          zod.object({
+            id: zod.string(),
+            date: zod.string(),
+            time: zod.string(),
+            assignee: zod.string(),
+            name: zod.string(),
+            state: zod.string(),
+            note: zod.string(),
+          }),
+        )
+        .optional(),
+      convertedBy: zod.string().optional(),
     }),
   ),
   total: zod.number(),
@@ -99,6 +147,126 @@ export const GetProjectsResponse = zod.object({
   services: zod.array(zod.string()),
   owners: zod.array(zod.string()),
   handlers: zod.array(zod.string()),
+  summary: zod
+    .object({
+      ongoing: zod.number().optional(),
+      completed: zod.number().optional(),
+      held: zod.number().optional(),
+      overdue: zod.number().optional(),
+      unassigned: zod.number().optional(),
+    })
+    .optional(),
+  people: zod
+    .array(
+      zod.object({
+        id: zod.string(),
+        name: zod.string(),
+      }),
+    )
+    .optional(),
+});
+
+export const GetDeliveryReadersResponseItem = zod.object({
+  id: zod.string().uuid(),
+  name: zod.string(),
+});
+export const GetDeliveryReadersResponse = zod.array(
+  GetDeliveryReadersResponseItem,
+);
+
+export const GetDeliveryRemindersResponseItem = zod.object({
+  id: zod.string().uuid(),
+  projectId: zod.string().uuid(),
+  date: zod.string(),
+  time: zod.string(),
+  name: zod.string(),
+});
+export const GetDeliveryRemindersResponse = zod.array(
+  GetDeliveryRemindersResponseItem,
+);
+
+export const GetLinkedProjectParams = zod.object({
+  lead: zod.coerce.string().uuid(),
+});
+
+export const GetLinkedProjectResponse = zod.object({
+  id: zod.string().nullable(),
+});
+
+export const GetProjectRecipientsParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const GetProjectRecipientsResponseItem = zod.object({
+  id: zod.string().uuid(),
+  name: zod.string(),
+});
+export const GetProjectRecipientsResponse = zod.array(
+  GetProjectRecipientsResponseItem,
+);
+
+export const ChangeProjectReminderParams = zod.object({
+  id: zod.coerce.string().uuid(),
+  rid: zod.coerce.string().uuid(),
+});
+
+export const ChangeProjectReminderBody = zod.object({
+  revision: zod.number(),
+  requestId: zod.string().uuid(),
+  action: zod.string(),
+  date: zod.string().optional(),
+  time: zod.string().optional(),
+  assignee: zod.string().uuid().optional(),
+});
+
+export const ChangeProjectReminderResponse = zod.object({
+  success: zod.boolean(),
+});
+
+export const GetProjectDocumentsParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const GetProjectDocumentsResponseItem = zod.object({
+  id: zod.string().uuid(),
+  name: zod.string(),
+  projectId: zod.string().uuid(),
+  mime: zod.string(),
+  size: zod.number(),
+  createdAt: zod.string(),
+  uploader: zod.string(),
+});
+export const GetProjectDocumentsResponse = zod.array(
+  GetProjectDocumentsResponseItem,
+);
+
+export const AddProjectDocumentParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const AddProjectDocumentQueryParams = zod.object({
+  revision: zod.coerce.number(),
+  requestId: zod.coerce.string().uuid(),
+  name: zod.coerce.string(),
+});
+
+export const DownloadProjectDocumentParams = zod.object({
+  id: zod.coerce.string().uuid(),
+  doc: zod.coerce.string().uuid(),
+});
+
+export const DeleteProjectDocumentParams = zod.object({
+  id: zod.coerce.string().uuid(),
+  doc: zod.coerce.string().uuid(),
+});
+
+export const DeleteProjectDocumentBody = zod.object({
+  revision: zod.number(),
+  requestId: zod.string().uuid(),
+});
+
+export const DeleteProjectDocumentResponse = zod.object({
+  success: zod.boolean(),
 });
 
 export const GetProjectParams = zod.object({
@@ -138,6 +306,66 @@ export const GetProjectResponse = zod.object({
     initialStatus: zod.string().nullable(),
   }),
   canViewLead: zod.boolean(),
+  delivery: zod
+    .object({
+      name: zod.string().optional(),
+      description: zod.string().optional(),
+      plannedStart: zod.string().optional(),
+      actualStart: zod.string().optional(),
+      target: zod.string().optional(),
+      completion: zod.string().optional(),
+      lifecycle: zod.string().optional(),
+      owner: zod
+        .object({
+          id: zod.string(),
+          name: zod.string(),
+        })
+        .optional(),
+      team: zod
+        .array(
+          zod.object({
+            id: zod.string(),
+            name: zod.string(),
+          }),
+        )
+        .optional(),
+    })
+    .optional(),
+  reminders: zod
+    .array(
+      zod.object({
+        id: zod.string(),
+        date: zod.string(),
+        time: zod.string(),
+        assignee: zod.string(),
+        name: zod.string(),
+        state: zod.string(),
+        note: zod.string(),
+      }),
+    )
+    .optional(),
+  convertedBy: zod.string().optional(),
+});
+
+export const EditProjectParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const EditProjectBody = zod.object({
+  revision: zod.number(),
+  requestId: zod.string().uuid(),
+  name: zod.string().optional(),
+  description: zod.string().optional(),
+  plannedStart: zod.string().optional(),
+  actualStart: zod.string().optional(),
+  target: zod.string().optional(),
+  completion: zod.string().optional(),
+  owner: zod.string().optional(),
+  team: zod.array(zod.string().uuid()).optional(),
+});
+
+export const EditProjectResponse = zod.object({
+  success: zod.boolean(),
 });
 
 export const GetProjectHistoryParams = zod.object({
@@ -161,6 +389,8 @@ export const GetProjectHistoryResponse = zod.object({
       stage: zod.string().nullable(),
       status: zod.string().nullable(),
       note: zod.string(),
+      kind: zod.string().optional(),
+      documentId: zod.string().nullish(),
     }),
   ),
   more: zod.boolean(),
@@ -176,6 +406,12 @@ export const SubmitProgressBody = zod.object({
   revision: zod.number(),
   note: zod.string(),
   requestId: zod.string().uuid(),
+  reason: zod.string().optional(),
+  completion: zod.string().optional(),
+  reopen: zod.boolean().optional(),
+  followDate: zod.string().optional(),
+  followTime: zod.string().optional(),
+  assignedTo: zod.string().optional(),
 });
 
 export const SubmitProgressResponse = zod.object({
@@ -211,6 +447,45 @@ export const SubmitProgressResponse = zod.object({
     initialStatus: zod.string().nullable(),
   }),
   canViewLead: zod.boolean(),
+  delivery: zod
+    .object({
+      name: zod.string().optional(),
+      description: zod.string().optional(),
+      plannedStart: zod.string().optional(),
+      actualStart: zod.string().optional(),
+      target: zod.string().optional(),
+      completion: zod.string().optional(),
+      lifecycle: zod.string().optional(),
+      owner: zod
+        .object({
+          id: zod.string(),
+          name: zod.string(),
+        })
+        .optional(),
+      team: zod
+        .array(
+          zod.object({
+            id: zod.string(),
+            name: zod.string(),
+          }),
+        )
+        .optional(),
+    })
+    .optional(),
+  reminders: zod
+    .array(
+      zod.object({
+        id: zod.string(),
+        date: zod.string(),
+        time: zod.string(),
+        assignee: zod.string(),
+        name: zod.string(),
+        state: zod.string(),
+        note: zod.string(),
+      }),
+    )
+    .optional(),
+  convertedBy: zod.string().optional(),
 });
 
 /**

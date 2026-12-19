@@ -1,3 +1,6 @@
+import { Files, TimelineFile } from "./files";
+import { Folder } from "lucide-react";
+import { Schedule, Reminders } from "./reminders";
 import { useState, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -20,6 +23,7 @@ import {
   ArrowRight,
   GitBranch,
 } from "lucide-react";
+import { Details, isTerminal } from "./details";
 import { toast } from "sonner";
 export const date = (v?: string | null, short = false) =>
   v
@@ -72,6 +76,8 @@ function Conversion({ p }: { p: Project }) {
     <Fields
       items={{
         "Originating lead": s.name,
+        "Original lead owner": s.owner,
+        "Original deal handler": s.handler,
         Outcome: "Closed – Won",
         "Closed by": s.closedBy || "Not recorded",
         "Lead closed": date(s.closedAt),
@@ -90,9 +96,10 @@ function Progress({ p, steps }: Context) {
   const current = useRef<HTMLDivElement>(null);
   useEffect(() => {
     current.current?.scrollIntoView({ block: "nearest", inline: "center" });
-    const resize = () => current.current?.scrollIntoView({ block: 'nearest', inline: 'center' });
-    window.addEventListener('resize', resize);
-    return () => window.removeEventListener('resize', resize);
+    const resize = () =>
+      current.current?.scrollIntoView({ block: "nearest", inline: "center" });
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
   }, [index, p.stageId]);
   return (
     <div className="pj-track" tabIndex={0} aria-label="Project progress">
@@ -107,8 +114,29 @@ function Progress({ p, steps }: Context) {
                 borderColor: i === index ? s.color : undefined,
               }}
             >
-              <span role="img" title={i === index ? "Current stage" : p.visitedStageIds?.includes(s.id) ? "Previously visited" : "Not recorded as visited"} style={{ borderColor: s.color }} aria-label={i === index ? 'Current' : p.visitedStageIds?.includes(s.id) ? 'Visited' : 'Not recorded as visited'}>
-                {i !== index && p.visitedStageIds?.includes(s.id) ? <History size={14} aria-hidden="true" /> : i + 1}
+              <span
+                role="img"
+                title={
+                  i === index
+                    ? "Current stage"
+                    : p.visitedStageIds?.includes(s.id)
+                      ? "Previously visited"
+                      : "Not recorded as visited"
+                }
+                style={{ borderColor: s.color }}
+                aria-label={
+                  i === index
+                    ? "Current"
+                    : p.visitedStageIds?.includes(s.id)
+                      ? "Visited"
+                      : "Not recorded as visited"
+                }
+              >
+                {i !== index && p.visitedStageIds?.includes(s.id) ? (
+                  <History size={14} aria-hidden="true" />
+                ) : (
+                  i + 1
+                )}
               </span>
               {s.name}
               {i === index && (
@@ -138,7 +166,10 @@ export function ProjectPanel({
   const { data: p, isError } = useGetProject(id, {
     query: { queryKey: getGetProjectQueryKey(id), staleTime: 0 },
   });
-  const [tab, set] = useState(0);
+  const { hasPermission } = useAuth();
+  const [tab, set] = useState(
+    new URLSearchParams(window.location.search).get("tab") === "update" ? 1 : 0,
+  );
   const [draft, setDraft] = useState<Draft | null>(null);
   const source = useRef<HTMLButtonElement>(null);
   const returning = useRef(false);
@@ -158,21 +189,38 @@ export function ProjectPanel({
   if (suspended) return null;
   return (
     <Sheet open onOpenChange={(o) => !o && close()}>
-      <SheetContent aria-describedby={undefined} className="pj pj-panel"
-        onCloseAutoFocus={event => event.preventDefault()}
-        onOpenAutoFocus={event => {
+      <SheetContent
+        aria-describedby={undefined}
+        className="pj pj-panel"
+        onEscapeKeyDown={(event) => {
+          const dialog = document.querySelector<HTMLDialogElement>(
+            ".pj-panel dialog.doc-preview[open]",
+          );
+          if (dialog) {
+            event.preventDefault();
+            dialog.close();
+          }
+        }}
+        onCloseAutoFocus={(event) => event.preventDefault()}
+        onOpenAutoFocus={(event) => {
           if (returning.current && source.current) {
             event.preventDefault();
             source.current.focus();
           }
           returning.current = false;
-        }}>
+        }}
+      >
         <header>
-          <SheetTitle>{s?.name || "Project details"}</SheetTitle>
+          <SheetTitle>
+            {p?.delivery?.name || s?.name || "Project details"}
+          </SheetTitle>
           {p && s && (
             <>
               <div className="pj-row flex-wrap">
                 <Labels p={p} steps={steps} />
+                <span className="pj-chip">
+                  {p.delivery?.lifecycle || "Ongoing"}
+                </span>
               </div>
               <div className="pj-row pj-meta flex-wrap">
                 <strong>Value: {money(s.finalValue)}</strong>
@@ -180,7 +228,10 @@ export function ProjectPanel({
                   <button
                     className="pj-link"
                     ref={source}
-                    onClick={() => { returning.current = true; viewLead(p.leadId); }}
+                    onClick={() => {
+                      returning.current = true;
+                      viewLead(p.leadId);
+                    }}
                   >
                     View Original Lead <ExternalLink size={13} />
                   </button>
@@ -190,7 +241,9 @@ export function ProjectPanel({
           )}
         </header>
         {isError ? (
-          <p role="alert" className="pj-box">Unable to load this project.</p>
+          <p role="alert" className="pj-box">
+            Unable to load this project.
+          </p>
         ) : !p || !s ? (
           "Loading…"
         ) : (
@@ -201,37 +254,39 @@ export function ProjectPanel({
               aria-label="Project details"
               className="pj-tabs"
             >
-              {["Details", "Project Update", "Timeline"].map((label, i) => {
-                const Icon = [Info, NotebookPen, History][i];
-                return (
-                  <button
-                    key={label}
-                    role="tab"
-                    aria-selected={tab === i}
-                    id={`project-tab-${i}`}
-                    aria-controls="project-content"
-                    tabIndex={tab === i ? 0 : -1}
-                    onKeyDown={(e) => {
-                      const next = (
-                        {
-                          ArrowRight: (i + 1) % 3,
-                          ArrowLeft: (i + 2) % 3,
-                          Home: 0,
-                          End: 2,
-                        } as Record<string, number>
-                      )[e.key];
-                      if (next === undefined) return;
-                      e.preventDefault();
-                      set(next);
-                      document.getElementById(`project-tab-${next}`)?.focus();
-                    }}
-                    onClick={() => set(i)}
-                  >
-                    <Icon size={14} />
-                    {label}
-                  </button>
-                );
-              })}
+              {["Details", "Project Update", "Timeline", "Documents"].map(
+                (label, i) => {
+                  const Icon = [Info, NotebookPen, History, Folder][i];
+                  return (
+                    <button
+                      key={label}
+                      role="tab"
+                      aria-selected={tab === i}
+                      id={`project-tab-${i}`}
+                      aria-controls="project-content"
+                      tabIndex={tab === i ? 0 : -1}
+                      onKeyDown={(e) => {
+                        const next = (
+                          {
+                            ArrowRight: (i + 1) % 4,
+                            ArrowLeft: (i + 3) % 4,
+                            Home: 0,
+                            End: 3,
+                          } as Record<string, number>
+                        )[e.key];
+                        if (next === undefined) return;
+                        e.preventDefault();
+                        set(next);
+                        document.getElementById(`project-tab-${next}`)?.focus();
+                      }}
+                      onClick={() => set(i)}
+                    >
+                      <Icon size={14} />
+                      {label}
+                    </button>
+                  );
+                },
+              )}
             </div>
             <div
               className="pj-body"
@@ -242,27 +297,12 @@ export function ProjectPanel({
             >
               {tab === 0 && (
                 <div className="pj-stack">
-                  <h3>Project information</h3>
-                  <Fields
-                    items={{
-                      "Project name": s.name,
-                      Company: s.companies.join(", "),
-                      Service: s.service,
-                      "Project value": money(s.finalValue),
-                      "Lead owner": s.owner,
-                      "Deal handler": s.handler,
-                      Email: s.email,
-                      Phone: s.phone,
-                      Stage:
-                        steps.find((t) => t.id === p.stageId)?.name ||
-                        "Unassigned",
-                      Status:
-                        steps.find((t) => t.id === p.statusId)?.name ||
-                        "Unassigned",
-                      Created: date(p.createdAt),
-                      Updated: date(p.updatedAt),
-                      Description: s.description,
-                    }}
+                  <Details
+                    p={p}
+                    steps={steps}
+                    Fields={Fields}
+                    money={money}
+                    date={date}
                   />
                   <section className="pj-box pj-stack">
                     <h3>Lead conversion</h3>
@@ -271,9 +311,21 @@ export function ProjectPanel({
                 </div>
               )}
               <div hidden={tab !== 1}>
-                <Update p={p} steps={steps} active={tab === 1} draft={draft} set={setDraft} />
+                <Update
+                  p={p}
+                  steps={steps}
+                  active={tab === 1}
+                  draft={draft}
+                  set={setDraft}
+                />
               </div>
-              {tab === 2 && <Events p={p} timeline />}
+              {tab === 2 &&
+                (hasPermission("projects", "timeline") ? (
+                  <Events p={p} timeline />
+                ) : (
+                  <p>Timeline access is restricted.</p>
+                ))}
+              {tab === 3 && <Files p={p} />}
             </div>
           </>
         )}
@@ -281,8 +333,18 @@ export function ProjectPanel({
     </Sheet>
   );
 }
-type Draft = Pick<Project, 'stageId' | 'statusId' | 'revision'> & { note: string; requestId: string };
-function Update({ p, steps, active, draft, set }: Context & { active: boolean; draft: Draft | null; set: (v: Draft | null) => void }) {
+type Draft = import("@workspace/api-client-react").ProjectProgress;
+function Update({
+  p,
+  steps,
+  active,
+  draft,
+  set,
+}: Context & {
+  active: boolean;
+  draft: Draft | null;
+  set: (v: Draft | null) => void;
+}) {
   const { hasPermission } = useAuth(),
     cache = useQueryClient(),
     save = useSubmitProgress();
@@ -293,18 +355,28 @@ function Update({ p, steps, active, draft, set }: Context & { active: boolean; d
     revision: p.revision,
     requestId: crypto.randomUUID(),
   });
-  const d = draft ?? {
-      stageId: p.stageId,
-      statusId: p.statusId,
-      revision: p.revision,
-      note: "",
-      requestId: "",
-    };
+  const d: Draft = draft ?? {
+    stageId: p.stageId,
+    statusId: p.statusId,
+    revision: p.revision,
+    note: "",
+    requestId: "",
+  };
   const [error, fail] = useState("");
   const stale = d.revision !== p.revision;
   function submit() {
     save.mutate(
-      { id: p.id, data: d },
+      {
+        id: p.id,
+        data: needed
+          ? {
+              ...d,
+              followDate: undefined,
+              followTime: undefined,
+              assignedTo: undefined,
+            }
+          : d,
+      },
       {
         onSuccess: (next) => {
           cache.setQueryData(getGetProjectQueryKey(p.id), next);
@@ -312,6 +384,7 @@ function Update({ p, steps, active, draft, set }: Context & { active: boolean; d
           cache.invalidateQueries({
             queryKey: getGetProjectHistoryQueryKey(p.id),
           });
+          cache.invalidateQueries({ queryKey: ["/api/projects/reminders"] });
           set(null);
           fail("");
           toast.success("Project updated");
@@ -323,11 +396,36 @@ function Update({ p, steps, active, draft, set }: Context & { active: boolean; d
       },
     );
   }
+  const locked = isTerminal(p.delivery?.lifecycle);
+  const next = steps.find((x) => x.id === d.statusId)?.lifecycle || "Ongoing";
+  const can = (a: string) => hasPermission("projects", a);
+  const needed = (
+    {
+      Completed: "complete",
+      Cancelled: "cancel",
+      Terminated: "terminate",
+    } as Record<string, string>
+  )[next];
   const stages = steps.filter((s) => !s.stageId),
     statuses = steps.filter((s) => s.stageId && s.stageId === d.stageId);
   return (
     <div className="pj-stack">
-      {hasPermission("projects", "update") && (
+      {locked && !d.reopen && (
+        <section className="pj-box pj-stack">
+          This project is {p.delivery?.lifecycle}.{" "}
+          {can("reopen") && can("update") && (
+            <button
+              className="btn btn-secondary"
+              onClick={() =>
+                set({ ...fresh(), reopen: true, stageId: null, statusId: null })
+              }
+            >
+              Reopen project
+            </button>
+          )}
+        </section>
+      )}
+      {(can("update") || can("manage_followups")) && (!locked || d.reopen) && (
         <fieldset className="pj-box pj-stack" disabled={save.isPending}>
           <div className="pj-grid">
             {[stages, statuses].map((options, i) => {
@@ -343,10 +441,12 @@ function Update({ p, steps, active, draft, set }: Context & { active: boolean; d
                     />
                     <select
                       value={id ?? ""}
-                      disabled={!options.length}
+                      disabled={!can("update") || !options.length}
                       onChange={(e) =>
                         set({
                           ...d,
+                          reason: undefined,
+                          completion: undefined,
                           requestId: crypto.randomUUID(),
                           ...(i
                             ? { statusId: e.target.value || null }
@@ -361,7 +461,13 @@ function Update({ p, steps, active, draft, set }: Context & { active: boolean; d
                         Unassigned
                       </option>
                       {options.map((t) => (
-                        <option key={t.id} value={t.id}>
+                        <option
+                          disabled={
+                            !!d.reopen && i === 1 && t.lifecycle !== "Ongoing"
+                          }
+                          key={t.id}
+                          value={t.id}
+                        >
                           {t.name}
                         </option>
                       ))}
@@ -371,7 +477,60 @@ function Update({ p, steps, active, draft, set }: Context & { active: boolean; d
               );
             })}
           </div>
+          {needed && (
+            <p role="status">
+              Closing this project will cancel all{" "}
+              {p.reminders?.filter((x) => x.state === "Active").length || 0}{" "}
+              active follow-ups. This will be recorded in the timeline.
+            </p>
+          )}
+          {needed && !can(needed) && (
+            <p role="alert">Permission required to {needed} this project.</p>
+          )}
+          {next === "Completed" && (
+            <label>
+              Confirm actual completion date
+              <input
+                className="field-input"
+                type="date"
+                value={d.completion || ""}
+                onChange={(e) =>
+                  set({
+                    ...d,
+                    completion: e.target.value,
+                    requestId: crypto.randomUUID(),
+                  })
+                }
+              />
+            </label>
+          )}
+          {(d.reopen || next === "Cancelled" || next === "Terminated") && (
+            <label>
+              {d.reopen ? "Reopening" : next} reason (required)
+              <textarea
+                maxLength={2000}
+                className="field-input"
+                value={d.reason || ""}
+                onChange={(e) =>
+                  set({
+                    ...d,
+                    reason: e.target.value,
+                    requestId: crypto.randomUUID(),
+                  })
+                }
+              />
+            </label>
+          )}
+          {d.reopen && (
+            <button className="pj-link" onClick={() => set(null)}>
+              Cancel reopening
+            </button>
+          )}
+          {!needed && can("manage_followups") && (
+            <Schedule p={p} value={d} set={set} />
+          )}
           <textarea
+            disabled={!can("update")}
             className="field-input"
             maxLength={20000}
             aria-label="Project update note"
@@ -401,18 +560,27 @@ function Update({ p, steps, active, draft, set }: Context & { active: boolean; d
             className="btn btn-primary"
             disabled={
               stale ||
+              !!(needed && !can(needed)) ||
               save.isPending ||
-              (!d.note.trim() &&
+              (!d.followDate &&
+                !d.note.trim() &&
                 d.stageId === p.stageId &&
                 d.statusId === p.statusId)
             }
             onClick={submit}
           >
-            {save.isPending ? "Updating…" : "Update Project"}
+            {save.isPending
+              ? "Updating…"
+              : d.reopen
+                ? "Confirm reopening"
+                : needed
+                  ? `Confirm ${next}`
+                  : "Update Project"}
           </button>
         </fieldset>
       )}
-      {active && <Events key={p.revision} p={p} />}
+      {active && <Reminders p={p} />}
+      {active && can("timeline") && <Events key={p.revision} p={p} />}
     </div>
   );
 }
@@ -459,7 +627,8 @@ function Events({ p, timeline = false }: { p: Project; timeline?: boolean }) {
           <h3>Project update history</h3>
           <input
             className="field-input"
-            aria-label="Search updates" placeholder="Search updates…"
+            aria-label="Search updates"
+            placeholder="Search updates…"
             value={search}
             onChange={(e) => type(e.target.value)}
           />
@@ -480,18 +649,27 @@ function Events({ p, timeline = false }: { p: Project; timeline?: boolean }) {
             const changed = e.oldStage !== e.stage || e.oldStatus !== e.status;
             const body = (
               <>
-                {[
-                  ["Stage", e.oldStage, e.stage],
-                  ["Status", e.oldStatus, e.status],
-                ].map(([label, prev, next]) => (
-                  <div key={label} className="pj-row flex-wrap">
-                    {label}
-                    <span className="pj-chip">{prev || "Unassigned"}</span>
-                    <ArrowRight size={13} />
-                    <span className="pj-chip">{next || "Unassigned"}</span>
-                  </div>
-                ))}
-                {e.note && <p>{e.note}</p>}
+                {e.kind !== "Progress" && <strong>{e.kind}</strong>}
+                {changed &&
+                  [
+                    ["Stage", e.oldStage, e.stage],
+                    ["Status", e.oldStatus, e.status],
+                  ].map(([label, prev, next]) => (
+                    <div key={label} className="pj-row flex-wrap">
+                      {label}
+                      <span className="pj-chip">{prev || "Unassigned"}</span>
+                      <ArrowRight size={13} />
+                      <span className="pj-chip">{next || "Unassigned"}</span>
+                    </div>
+                  ))}
+                {e.note && (
+                  <p
+                    style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
+                  >
+                    {e.note}
+                  </p>
+                )}
+                {e.documentId && <TimelineFile p={p} id={e.documentId} />}
               </>
             );
             return (
@@ -512,9 +690,11 @@ function Events({ p, timeline = false }: { p: Project; timeline?: boolean }) {
                 {timeline ? (
                   <>
                     <strong>
-                      {changed
-                        ? "Project progress changed"
-                        : "Progress note added"}
+                      {e.kind !== "Progress"
+                        ? e.kind
+                        : changed
+                          ? "Project progress changed"
+                          : "Progress note added"}
                     </strong>
                     <More>{body}</More>
                   </>
@@ -537,7 +717,8 @@ function Events({ p, timeline = false }: { p: Project; timeline?: boolean }) {
           {timeline && !data.more && (
             <article className="pj-box pj-stack">
               <strong className="pj-row">
-                <GitBranch size={16} /> Lead converted to project
+                <GitBranch size={16} /> Lead converted to project ·{" "}
+                {p.convertedBy}
               </strong>
               <small>{date(p.createdAt)}</small>
               <More>

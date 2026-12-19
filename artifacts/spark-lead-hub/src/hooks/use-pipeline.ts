@@ -84,6 +84,7 @@ async function updateStatus(id: string, data: any): Promise<PipelineStatus> {
     headers: authHeaders(),
     body: JSON.stringify(data),
   });
+  if(res.status===409){const preview=await res.json();if(!preview.impact||!window.confirm(`This change will create ${preview.impact} new project(s) from matching leads. Existing project links will remain unchanged. Continue?`))throw Error('No changes made.');return updateStatus(id,{...data,confirmImpact:preview.confirmation})}
   if (!res.ok) throw new Error("Failed to update status");
   return res.json();
 }
@@ -141,7 +142,7 @@ export function useUpdateStatus() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: any }) => updateStatus(id, data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: PIPELINE_STAGES_KEY }),
+    onSuccess: () => qc.invalidateQueries(),
   });
 }
 

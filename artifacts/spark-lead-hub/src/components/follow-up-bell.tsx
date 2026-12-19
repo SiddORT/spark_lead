@@ -1,9 +1,21 @@
+import { useQuery } from "@tanstack/react-query";
+import { useDelivery } from "./projects/data";
 import { calendarDate } from "@/lib/utils";
 import { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import {
-  Bell, BellRing, BellOff, X, Briefcase, User, CalendarDays,
-  CircleAlert, Clock, CalendarClock, ArrowRight, type LucideIcon,
+  Bell,
+  BellRing,
+  BellOff,
+  X,
+  Briefcase,
+  User,
+  CalendarDays,
+  CircleAlert,
+  Clock,
+  CalendarClock,
+  ArrowRight,
+  type LucideIcon,
 } from "lucide-react";
 import { useGetLeads } from "@workspace/api-client-react";
 import { useUserMap } from "@/hooks/use-user-map";
@@ -25,10 +37,28 @@ function getStatus(dateStr: string): Status {
   return "UPCOMING";
 }
 
-const STATUS_CFG: Record<Status, { className: string; label: string; PillIcon: LucideIcon; iconClass: string }> = {
-  OVERDUE:  { className: "bell-pill bell-pill--overdue",  label: "Overdue",  PillIcon: CircleAlert,   iconClass: "bell-item-icon--overdue"  },
-  TODAY:    { className: "bell-pill bell-pill--today",    label: "Today",    PillIcon: Clock,         iconClass: "bell-item-icon--today"    },
-  UPCOMING: { className: "bell-pill bell-pill--upcoming", label: "Upcoming", PillIcon: CalendarClock, iconClass: "bell-item-icon--upcoming" },
+const STATUS_CFG: Record<
+  Status,
+  { className: string; label: string; PillIcon: LucideIcon; iconClass: string }
+> = {
+  OVERDUE: {
+    className: "bell-pill bell-pill--overdue",
+    label: "Overdue",
+    PillIcon: CircleAlert,
+    iconClass: "bell-item-icon--overdue",
+  },
+  TODAY: {
+    className: "bell-pill bell-pill--today",
+    label: "Today",
+    PillIcon: Clock,
+    iconClass: "bell-item-icon--today",
+  },
+  UPCOMING: {
+    className: "bell-pill bell-pill--upcoming",
+    label: "Upcoming",
+    PillIcon: CalendarClock,
+    iconClass: "bell-item-icon--upcoming",
+  },
 };
 
 function StatusPill({ status }: { status: Status }) {
@@ -47,31 +77,75 @@ interface Props {
 }
 
 export function FollowUpBell({ onLeadClick }: Props) {
-  const [open, setOpen]  = useState(false);
-  const ref              = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
-  const [, setLocation]  = useLocation();
-  const { resolveName }  = useUserMap();
-  const isMobile         = useIsMobile();
+  const [, setLocation] = useLocation();
+  const { resolveName } = useUserMap();
+  const isMobile = useIsMobile();
 
   // Note: intentionally no query options. The previous code passed options as a
   // (ignored) second argument, so no polling ever ran — keep behavior identical.
   const { data: raw = [] } = useGetLeads();
   const leads = raw as any[];
 
-  const enriched = leads
-    .filter((l: any) => !!l.activeFollowUpDate && !l.statusIsWon && !l.statusIsLost)
-    .map((l: any) => ({ ...l, _status: getStatus(l.activeFollowUpDate as string) }))
+  const { can, request } = useDelivery();
+  const reminders = useQuery<
+    {
+      id: string;
+      projectId: string;
+      name: string;
+      time: string;
+      date: string;
+    }[]
+  >({
+    queryKey: ["/api/projects/reminders"],
+    queryFn: () => request("reminders"),
+    enabled: can("read"),
+    refetchInterval: 60000,
+  });
+  const projectItems = can("read")
+    ? (reminders.data || []).map((r) => ({
+        id: r.id,
+        projectId: r.projectId,
+        leadName: "Project · " + r.name,
+        activeFollowUpDate: r.date,
+        time: r.time,
+      }))
+    : [];
+  const enriched = [...projectItems, ...leads]
+    .filter(
+      (l: any) => !!l.activeFollowUpDate && !l.statusIsWon && !l.statusIsLost,
+    )
+    .map((l: any) => ({
+      ...l,
+      _status:
+        l.time &&
+        getStatus(l.activeFollowUpDate) === "TODAY" &&
+        l.time < new Date().toTimeString().slice(0, 5)
+          ? "OVERDUE"
+          : getStatus(l.activeFollowUpDate as string),
+    }))
     .sort((a: any, b: any) => {
-      const order: Record<Status, number> = { OVERDUE: 0, TODAY: 1, UPCOMING: 2 };
+      const order: Record<Status, number> = {
+        OVERDUE: 0,
+        TODAY: 1,
+        UPCOMING: 2,
+      };
       if (order[a._status as Status] !== order[b._status as Status])
         return order[a._status as Status] - order[b._status as Status];
-      return new Date(b.activeFollowUpDate).getTime() - new Date(a.activeFollowUpDate).getTime();
+      return (
+        new Date(b.activeFollowUpDate).getTime() -
+        new Date(a.activeFollowUpDate).getTime()
+      );
     });
 
-  const badgeCount   = enriched.filter((l: any) => l._status === "OVERDUE" || l._status === "TODAY").length;
-  const displayItems = enriched.slice(0, 5);
+  const badgeCount = enriched.filter(
+    (l: any) => l._status === "OVERDUE" || l._status === "TODAY",
+  ).length;
+  let leadCount = 0;
+  const displayItems = enriched.filter((x) => x.projectId || ++leadCount <= 5);
 
   useEffect(() => {
     if (!open) return;
@@ -80,7 +154,8 @@ export function FollowUpBell({ onLeadClick }: Props) {
     // handles dismissal on mobile; only run outside-click logic on desktop.
     if (isMobile) return;
     const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      if (ref.current && !ref.current.contains(e.target as Node))
+        setOpen(false);
     };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
@@ -91,14 +166,24 @@ export function FollowUpBell({ onLeadClick }: Props) {
     if (!open) return;
     const previousOverflow = document.body.style.overflow;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { setOpen(false); trigger.current?.focus(); }
-      if (e.key !== 'Tab' || !sheet.current) return;
-      const controls = sheet.current.querySelectorAll('button');
-      const first = controls[0], last = controls[controls.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
-      if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
+      if (e.key === "Escape") {
+        setOpen(false);
+        trigger.current?.focus();
+      }
+      if (e.key !== "Tab" || !sheet.current) return;
+      const controls = sheet.current.querySelectorAll("button");
+      const first = controls[0],
+        last = controls[controls.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last?.focus();
+      }
+      if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first?.focus();
+      }
     };
-    if (isMobile) sheet.current?.querySelector('button')?.focus();
+    if (isMobile) sheet.current?.querySelector("button")?.focus();
     document.addEventListener("keydown", onKey);
     if (isMobile) document.body.style.overflow = "hidden";
     return () => {
@@ -119,18 +204,28 @@ export function FollowUpBell({ onLeadClick }: Props) {
         </span>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           {badgeCount > 0 && (
-            <span className="bell-pill bell-pill--overdue" style={{ borderRadius: 999, padding: "2px 10px", fontSize: 11 }}>
+            <span
+              className="bell-pill bell-pill--overdue"
+              style={{ borderRadius: 999, padding: "2px 10px", fontSize: 11 }}
+            >
               {badgeCount} urgent
             </span>
           )}
           {isMobile && (
             <button
-              onClick={() => { setOpen(false); trigger.current?.focus(); }}
+              onClick={() => {
+                setOpen(false);
+                trigger.current?.focus();
+              }}
               className="bell-icon-btn"
               aria-label="Close notifications"
               style={{
-                borderRadius: 8, width: 28, height: 28,
-                display: "flex", alignItems: "center", justifyContent: "center",
+                borderRadius: 8,
+                width: 28,
+                height: 28,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
                 cursor: "pointer",
               }}
             >
@@ -144,52 +239,82 @@ export function FollowUpBell({ onLeadClick }: Props) {
       <div className="bell-divider" />
 
       {/* Mobile handle bar */}
-      {isMobile && (
-        <div className="bell-handle" />
-      )}
+      {isMobile && <div className="bell-handle" />}
 
       {/* Items list */}
-      <div className="bell-list" style={{ maxHeight: isMobile ? "55svh" : 300 }} role="group" aria-label="Follow-up notifications">
+      <div
+        className="bell-list"
+        style={{ maxHeight: isMobile ? "55svh" : 300 }}
+        role="group"
+        aria-label="Follow-up notifications"
+      >
         {displayItems.length === 0 ? (
           <div className="bell-empty">
             <span className="bell-empty-icon" aria-hidden="true">
               <BellOff size={20} strokeWidth={1.75} />
             </span>
             <span className="bell-empty-title">No notifications</span>
-            <span className="bell-empty-sub">You're all caught up — no follow-ups pending.</span>
+            <span className="bell-empty-sub">
+              You're all caught up — no follow-ups pending.
+            </span>
           </div>
-        ) : displayItems.map((item: any) => {
-          const status = item._status as Status;
-          return (
-            <button
-              key={item.id}
-              onClick={() => { trigger.current?.focus(); onLeadClick(item.id); setOpen(false); }}
-              className="bell-item"
-              aria-label={`${item.leadName}, ${STATUS_CFG[status].label}${item.activeFollowUpDate ? `, due ${formatShortDate(item.activeFollowUpDate)}` : ""}`}
-              type="button"
-            >
-              <span className={`bell-item-icon ${STATUS_CFG[status].iconClass}`} aria-hidden="true">
-                <Briefcase size={15} strokeWidth={1.9} />
-              </span>
-              <span className="bell-item-body">
-                <span className="bell-item-top">
-                  <span className="bell-item-name" title={item.leadName}>{item.leadName}</span>
-                  <StatusPill status={status} />
+        ) : (
+          displayItems.map((item: any) => {
+            const status = item._status as Status;
+            return (
+              <button
+                key={item.id}
+                onClick={() => {
+                  trigger.current?.focus();
+                  item.projectId
+                    ? setLocation(
+                        `/projects?project=${item.projectId}&tab=update`,
+                      )
+                    : onLeadClick(item.id);
+                  setOpen(false);
+                }}
+                className="bell-item"
+                aria-label={`${item.leadName}, ${STATUS_CFG[status].label}${item.activeFollowUpDate ? `, due ${formatShortDate(item.activeFollowUpDate)}` : ""}`}
+                type="button"
+              >
+                <span
+                  className={`bell-item-icon ${STATUS_CFG[status].iconClass}`}
+                  aria-hidden="true"
+                >
+                  <Briefcase size={15} strokeWidth={1.9} />
                 </span>
-                {item.dealHandler && (
-                  <span className="bell-item-meta bell-item-meta--user">
-                    <User size={12} strokeWidth={2} aria-hidden="true" />
-                    <span>{resolveName(item.dealHandler)}</span>
+                <span className="bell-item-body">
+                  <span className="bell-item-top">
+                    <span className="bell-item-name" title={item.leadName}>
+                      {item.projectId ? "" : "Lead · "}
+                      {item.leadName}
+                    </span>
+                    <StatusPill status={status} />
                   </span>
-                )}
-                <span className="bell-item-meta">
-                  <CalendarDays size={12} strokeWidth={2} aria-hidden="true" />
-                  <span>{item.activeFollowUpDate ? formatShortDate(item.activeFollowUpDate) : "—"}</span>
+                  {item.dealHandler && (
+                    <span className="bell-item-meta bell-item-meta--user">
+                      <User size={12} strokeWidth={2} aria-hidden="true" />
+                      <span>{resolveName(item.dealHandler)}</span>
+                    </span>
+                  )}
+                  <span className="bell-item-meta">
+                    <CalendarDays
+                      size={12}
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {item.activeFollowUpDate
+                        ? formatShortDate(item.activeFollowUpDate)
+                        : "—"}{" "}
+                      {item.time}
+                    </span>
+                  </span>
                 </span>
-              </span>
-            </button>
-          );
-        })}
+              </button>
+            );
+          })
+        )}
       </div>
 
       {/* Divider */}
@@ -198,11 +323,14 @@ export function FollowUpBell({ onLeadClick }: Props) {
       {/* Footer */}
       <div className="bell-footer">
         <button
-          onClick={() => { setLocation("/follow-up"); setOpen(false); }}
+          onClick={() => {
+            setLocation("/follow-up");
+            setOpen(false);
+          }}
           className="bell-cta"
           type="button"
         >
-          View All Follow-Ups
+          View Lead Follow-Ups
           <ArrowRight size={14} strokeWidth={2} aria-hidden="true" />
         </button>
       </div>
@@ -211,10 +339,9 @@ export function FollowUpBell({ onLeadClick }: Props) {
 
   return (
     <div ref={ref} style={{ position: "relative", flexShrink: 0 }}>
-
       {/* ── Bell button ── */}
       <button
-        onClick={() => setOpen(v => !v)}
+        onClick={() => setOpen((v) => !v)}
         ref={trigger}
         aria-expanded={open}
         aria-label={`Follow-up notifications, ${badgeCount} urgent`}
@@ -225,77 +352,86 @@ export function FollowUpBell({ onLeadClick }: Props) {
           borderRadius: 12,
           padding: "8px 10px",
           cursor: "pointer",
-          display: "flex", alignItems: "center",
-          minWidth: 44, minHeight: 44, justifyContent: "center",
+          display: "flex",
+          alignItems: "center",
+          minWidth: 44,
+          minHeight: 44,
+          justifyContent: "center",
         }}
       >
         <Bell size={20} strokeWidth={1.75} />
-        {badgeCount > 0 && (
-          <span className="bell-count">
-            {badgeLabel}
-          </span>
-        )}
+        {badgeCount > 0 && <span className="bell-count">{badgeLabel}</span>}
       </button>
 
       {/* ── Desktop popover ── */}
       {open && !isMobile && (
-        <div className="bell-panel" style={{
-          position: "absolute", top: "calc(100% + 10px)", right: 0, zIndex: 9999,
-          width: 320,
-          borderRadius: 18,
-          overflow: "hidden",
-        }}>
+        <div
+          className="bell-panel"
+          style={{
+            position: "absolute",
+            top: "calc(100% + 10px)",
+            right: 0,
+            zIndex: 9999,
+            width: 320,
+            borderRadius: 18,
+            overflow: "hidden",
+          }}
+        >
           {panelContent}
         </div>
       )}
 
       {/* ── Mobile bottom sheet (portaled to body to escape any ancestor
               stacking-context / transform / overflow:hidden) ── */}
-      {open && isMobile && typeof document !== "undefined" && createPortal(
-        <>
-          <div
-            onClick={() => setOpen(false)}
-            aria-hidden="true"
-            className="bell-sheet-overlay-portal"
-            style={{
-              position: "fixed",
-              inset: 0,
-              backdropFilter: "blur(4px)",
-              WebkitBackdropFilter: "blur(4px)",
-              zIndex: 100000,
-              animation: "fade-in 180ms ease both",
-            }}
-          />
-          <div
-            ref={sheet}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Follow-up notifications"
-            style={{
-              position: "fixed",
-              left: 0,
-              right: 0,
-              bottom: 0,
-              width: "100%",
-              maxHeight: "80svh",
-              background: "var(--bg-elevated)",
-              borderTop: "1px solid var(--border-subtle)",
-              borderTopLeftRadius: 18,
-              borderTopRightRadius: 18,
-              boxShadow: "0 -8px 40px rgba(0,0,0,0.35), 0 0 0 1px var(--border-subtle)",
-              display: "flex",
-              flexDirection: "column",
-              overflow: "hidden",
-              paddingBottom: "env(safe-area-inset-bottom, 16px)",
-              zIndex: 100001,
-              animation: "sheet-up 220ms ease both",
-            }}
-          >
-            {panelContent}
-          </div>
-        </>,
-        document.body
-      )}
+      {open &&
+        isMobile &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <>
+            <div
+              onClick={() => setOpen(false)}
+              aria-hidden="true"
+              className="bell-sheet-overlay-portal"
+              style={{
+                position: "fixed",
+                inset: 0,
+                backdropFilter: "blur(4px)",
+                WebkitBackdropFilter: "blur(4px)",
+                zIndex: 100000,
+                animation: "fade-in 180ms ease both",
+              }}
+            />
+            <div
+              ref={sheet}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Follow-up notifications"
+              style={{
+                position: "fixed",
+                left: 0,
+                right: 0,
+                bottom: 0,
+                width: "100%",
+                maxHeight: "80svh",
+                background: "var(--bg-elevated)",
+                borderTop: "1px solid var(--border-subtle)",
+                borderTopLeftRadius: 18,
+                borderTopRightRadius: 18,
+                boxShadow:
+                  "0 -8px 40px rgba(0,0,0,0.35), 0 0 0 1px var(--border-subtle)",
+                display: "flex",
+                flexDirection: "column",
+                overflow: "hidden",
+                paddingBottom: "env(safe-area-inset-bottom, 16px)",
+                zIndex: 100001,
+                animation: "sheet-up 220ms ease both",
+              }}
+            >
+              {panelContent}
+            </div>
+          </>,
+          document.body,
+        )}
     </div>
   );
 }

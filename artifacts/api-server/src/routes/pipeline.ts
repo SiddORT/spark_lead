@@ -182,11 +182,18 @@ router.patch("/statuses/:id", requireAuth, requirePermission("pipeline", "update
     const updated = await db.transaction(async tx => {
       const [before] = await tx.select().from(pipelineStatusesTable).where(eq(pipelineStatusesTable.id, req.params.id)).for("update");
       if (!before) return null;
+      if(isWon!==undefined&&typeof isWon!=='boolean'||isLost!==undefined&&typeof isLost!=='boolean'||(isWon??before.isWon)&&(isLost??before.isLost))return {invalid:true};
+      if(!before.isWon&&isWon===true){
+        const [impact]=(await tx.execute(sql`select count(*)::int as amount,md5(coalesce(string_agg(l.id::text,',' order by l.id),'')) as fingerprint from leads l where l.pipeline_status_id=${before.id} and not exists(select from projects p where p.lead_id=l.id)`)).rows;
+        if(impact.amount&&req.body.confirmImpact!==impact.fingerprint)return {impact:impact.amount,confirmation:impact.fingerprint};
+      }
       const [after] = await tx.update(pipelineStatusesTable).set(updates).where(eq(pipelineStatusesTable.id, before.id)).returning();
       if (!before.isWon && after.isWon) await convert(tx, undefined, undefined, after.id);
       if (before.isWon && !after.isWon) await tx.execute(sql`update projects set sealed=true from leads l where l.id=projects.lead_id and l.pipeline_status_id=${after.id}`);
       return after;
     });
+    if(updated&&'impact' in updated)return void res.status(409).json(updated);
+    if(updated&&'invalid' in updated)return void res.status(400).json({message:'Choose only one outcome.'});
     res.json(updated);
   } catch (err) {
     req.log.error({ err }, "Update status error");

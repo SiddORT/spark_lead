@@ -20,16 +20,29 @@ import type {
   AccessRequest,
   AccessRequestInput,
   AddNoteInput,
+  AddProjectDocument201,
+  AddProjectDocumentParams,
   AnalyticsStats,
   AuditEntry,
+  ChangeProjectReminder200,
+  ChangeProjectReminderBody,
   Company,
   CreateCompanyInput,
   CreateLeadInput,
   CreateServiceInput,
+  DeleteProjectDocument200,
+  DeleteProjectDocumentBody,
+  EditProject200,
+  EditProjectBody,
   ErrorResponse,
   FollowLead201,
   GetAccessRequestsParams,
+  GetDeliveryReaders200Item,
+  GetDeliveryReminders200Item,
+  GetLinkedProject200,
+  GetProjectDocuments200Item,
   GetProjectHistoryParams,
+  GetProjectRecipients200Item,
   GetProjectsParams,
   HealthStatus,
   InviteUserInput,
@@ -312,6 +325,752 @@ export function useGetProjects<
   return { ...query, queryKey: queryOptions.queryKey };
 }
 
+export const getGetDeliveryReadersUrl = () => {
+  return `/api/projects/people`;
+};
+
+export const getDeliveryReaders = async (
+  options?: RequestInit,
+): Promise<GetDeliveryReaders200Item[]> => {
+  return customFetch<GetDeliveryReaders200Item[]>(getGetDeliveryReadersUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetDeliveryReadersQueryKey = () => {
+  return [`/api/projects/people`] as const;
+};
+
+export const getGetDeliveryReadersQueryOptions = <
+  TData = Awaited<ReturnType<typeof getDeliveryReaders>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getDeliveryReaders>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetDeliveryReadersQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getDeliveryReaders>>
+  > = ({ signal }) => getDeliveryReaders({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getDeliveryReaders>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetDeliveryReadersQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getDeliveryReaders>>
+>;
+export type GetDeliveryReadersQueryError = ErrorType<unknown>;
+
+export function useGetDeliveryReaders<
+  TData = Awaited<ReturnType<typeof getDeliveryReaders>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getDeliveryReaders>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetDeliveryReadersQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getGetDeliveryRemindersUrl = () => {
+  return `/api/projects/reminders`;
+};
+
+export const getDeliveryReminders = async (
+  options?: RequestInit,
+): Promise<GetDeliveryReminders200Item[]> => {
+  return customFetch<GetDeliveryReminders200Item[]>(
+    getGetDeliveryRemindersUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetDeliveryRemindersQueryKey = () => {
+  return [`/api/projects/reminders`] as const;
+};
+
+export const getGetDeliveryRemindersQueryOptions = <
+  TData = Awaited<ReturnType<typeof getDeliveryReminders>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getDeliveryReminders>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetDeliveryRemindersQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getDeliveryReminders>>
+  > = ({ signal }) => getDeliveryReminders({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getDeliveryReminders>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetDeliveryRemindersQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getDeliveryReminders>>
+>;
+export type GetDeliveryRemindersQueryError = ErrorType<unknown>;
+
+export function useGetDeliveryReminders<
+  TData = Awaited<ReturnType<typeof getDeliveryReminders>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getDeliveryReminders>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetDeliveryRemindersQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getGetLinkedProjectUrl = (lead: string) => {
+  return `/api/projects/linked/${lead}`;
+};
+
+export const getLinkedProject = async (
+  lead: string,
+  options?: RequestInit,
+): Promise<GetLinkedProject200> => {
+  return customFetch<GetLinkedProject200>(getGetLinkedProjectUrl(lead), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetLinkedProjectQueryKey = (lead: string) => {
+  return [`/api/projects/linked/${lead}`] as const;
+};
+
+export const getGetLinkedProjectQueryOptions = <
+  TData = Awaited<ReturnType<typeof getLinkedProject>>,
+  TError = ErrorType<unknown>,
+>(
+  lead: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getLinkedProject>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetLinkedProjectQueryKey(lead);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getLinkedProject>>
+  > = ({ signal }) => getLinkedProject(lead, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!lead,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getLinkedProject>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetLinkedProjectQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getLinkedProject>>
+>;
+export type GetLinkedProjectQueryError = ErrorType<unknown>;
+
+export function useGetLinkedProject<
+  TData = Awaited<ReturnType<typeof getLinkedProject>>,
+  TError = ErrorType<unknown>,
+>(
+  lead: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getLinkedProject>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetLinkedProjectQueryOptions(lead, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getGetProjectRecipientsUrl = (id: string) => {
+  return `/api/projects/${id}/recipients`;
+};
+
+export const getProjectRecipients = async (
+  id: string,
+  options?: RequestInit,
+): Promise<GetProjectRecipients200Item[]> => {
+  return customFetch<GetProjectRecipients200Item[]>(
+    getGetProjectRecipientsUrl(id),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetProjectRecipientsQueryKey = (id: string) => {
+  return [`/api/projects/${id}/recipients`] as const;
+};
+
+export const getGetProjectRecipientsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getProjectRecipients>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getProjectRecipients>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetProjectRecipientsQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getProjectRecipients>>
+  > = ({ signal }) => getProjectRecipients(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getProjectRecipients>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetProjectRecipientsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getProjectRecipients>>
+>;
+export type GetProjectRecipientsQueryError = ErrorType<unknown>;
+
+export function useGetProjectRecipients<
+  TData = Awaited<ReturnType<typeof getProjectRecipients>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getProjectRecipients>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetProjectRecipientsQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getChangeProjectReminderUrl = (id: string, rid: string) => {
+  return `/api/projects/${id}/reminders/${rid}`;
+};
+
+export const changeProjectReminder = async (
+  id: string,
+  rid: string,
+  changeProjectReminderBody: ChangeProjectReminderBody,
+  options?: RequestInit,
+): Promise<ChangeProjectReminder200> => {
+  return customFetch<ChangeProjectReminder200>(
+    getChangeProjectReminderUrl(id, rid),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(changeProjectReminderBody),
+    },
+  );
+};
+
+export const getChangeProjectReminderMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof changeProjectReminder>>,
+    TError,
+    { id: string; rid: string; data: BodyType<ChangeProjectReminderBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof changeProjectReminder>>,
+  TError,
+  { id: string; rid: string; data: BodyType<ChangeProjectReminderBody> },
+  TContext
+> => {
+  const mutationKey = ["changeProjectReminder"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof changeProjectReminder>>,
+    { id: string; rid: string; data: BodyType<ChangeProjectReminderBody> }
+  > = (props) => {
+    const { id, rid, data } = props ?? {};
+
+    return changeProjectReminder(id, rid, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ChangeProjectReminderMutationResult = NonNullable<
+  Awaited<ReturnType<typeof changeProjectReminder>>
+>;
+export type ChangeProjectReminderMutationBody =
+  BodyType<ChangeProjectReminderBody>;
+export type ChangeProjectReminderMutationError = ErrorType<unknown>;
+
+export const useChangeProjectReminder = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof changeProjectReminder>>,
+    TError,
+    { id: string; rid: string; data: BodyType<ChangeProjectReminderBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof changeProjectReminder>>,
+  TError,
+  { id: string; rid: string; data: BodyType<ChangeProjectReminderBody> },
+  TContext
+> => {
+  return useMutation(getChangeProjectReminderMutationOptions(options));
+};
+
+export const getGetProjectDocumentsUrl = (id: string) => {
+  return `/api/projects/${id}/documents`;
+};
+
+export const getProjectDocuments = async (
+  id: string,
+  options?: RequestInit,
+): Promise<GetProjectDocuments200Item[]> => {
+  return customFetch<GetProjectDocuments200Item[]>(
+    getGetProjectDocumentsUrl(id),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetProjectDocumentsQueryKey = (id: string) => {
+  return [`/api/projects/${id}/documents`] as const;
+};
+
+export const getGetProjectDocumentsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getProjectDocuments>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getProjectDocuments>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetProjectDocumentsQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getProjectDocuments>>
+  > = ({ signal }) => getProjectDocuments(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getProjectDocuments>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetProjectDocumentsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getProjectDocuments>>
+>;
+export type GetProjectDocumentsQueryError = ErrorType<unknown>;
+
+export function useGetProjectDocuments<
+  TData = Awaited<ReturnType<typeof getProjectDocuments>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getProjectDocuments>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetProjectDocumentsQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getAddProjectDocumentUrl = (
+  id: string,
+  params: AddProjectDocumentParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/projects/${id}/documents?${stringifiedParams}`
+    : `/api/projects/${id}/documents`;
+};
+
+export const addProjectDocument = async (
+  id: string,
+  addProjectDocumentBody: Blob,
+  params: AddProjectDocumentParams,
+  options?: RequestInit,
+): Promise<AddProjectDocument201> => {
+  return customFetch<AddProjectDocument201>(
+    getAddProjectDocumentUrl(id, params),
+    {
+      ...options,
+      method: "POST",
+      headers: {
+        "Content-Type": "application/octet-stream",
+        ...options?.headers,
+      },
+      body: JSON.stringify(addProjectDocumentBody),
+    },
+  );
+};
+
+export const getAddProjectDocumentMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addProjectDocument>>,
+    TError,
+    { id: string; data: BodyType<Blob>; params: AddProjectDocumentParams },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof addProjectDocument>>,
+  TError,
+  { id: string; data: BodyType<Blob>; params: AddProjectDocumentParams },
+  TContext
+> => {
+  const mutationKey = ["addProjectDocument"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof addProjectDocument>>,
+    { id: string; data: BodyType<Blob>; params: AddProjectDocumentParams }
+  > = (props) => {
+    const { id, data, params } = props ?? {};
+
+    return addProjectDocument(id, data, params, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AddProjectDocumentMutationResult = NonNullable<
+  Awaited<ReturnType<typeof addProjectDocument>>
+>;
+export type AddProjectDocumentMutationBody = BodyType<Blob>;
+export type AddProjectDocumentMutationError = ErrorType<unknown>;
+
+export const useAddProjectDocument = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addProjectDocument>>,
+    TError,
+    { id: string; data: BodyType<Blob>; params: AddProjectDocumentParams },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof addProjectDocument>>,
+  TError,
+  { id: string; data: BodyType<Blob>; params: AddProjectDocumentParams },
+  TContext
+> => {
+  return useMutation(getAddProjectDocumentMutationOptions(options));
+};
+
+export const getDownloadProjectDocumentUrl = (id: string, doc: string) => {
+  return `/api/projects/${id}/documents/${doc}`;
+};
+
+export const downloadProjectDocument = async (
+  id: string,
+  doc: string,
+  options?: RequestInit,
+): Promise<Blob> => {
+  return customFetch<Blob>(getDownloadProjectDocumentUrl(id, doc), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getDownloadProjectDocumentQueryKey = (id: string, doc: string) => {
+  return [`/api/projects/${id}/documents/${doc}`] as const;
+};
+
+export const getDownloadProjectDocumentQueryOptions = <
+  TData = Awaited<ReturnType<typeof downloadProjectDocument>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  doc: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof downloadProjectDocument>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getDownloadProjectDocumentQueryKey(id, doc);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof downloadProjectDocument>>
+  > = ({ signal }) =>
+    downloadProjectDocument(id, doc, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!(id && doc),
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof downloadProjectDocument>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type DownloadProjectDocumentQueryResult = NonNullable<
+  Awaited<ReturnType<typeof downloadProjectDocument>>
+>;
+export type DownloadProjectDocumentQueryError = ErrorType<unknown>;
+
+export function useDownloadProjectDocument<
+  TData = Awaited<ReturnType<typeof downloadProjectDocument>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  doc: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof downloadProjectDocument>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getDownloadProjectDocumentQueryOptions(id, doc, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getDeleteProjectDocumentUrl = (id: string, doc: string) => {
+  return `/api/projects/${id}/documents/${doc}`;
+};
+
+export const deleteProjectDocument = async (
+  id: string,
+  doc: string,
+  deleteProjectDocumentBody: DeleteProjectDocumentBody,
+  options?: RequestInit,
+): Promise<DeleteProjectDocument200> => {
+  return customFetch<DeleteProjectDocument200>(
+    getDeleteProjectDocumentUrl(id, doc),
+    {
+      ...options,
+      method: "DELETE",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(deleteProjectDocumentBody),
+    },
+  );
+};
+
+export const getDeleteProjectDocumentMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteProjectDocument>>,
+    TError,
+    { id: string; doc: string; data: BodyType<DeleteProjectDocumentBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteProjectDocument>>,
+  TError,
+  { id: string; doc: string; data: BodyType<DeleteProjectDocumentBody> },
+  TContext
+> => {
+  const mutationKey = ["deleteProjectDocument"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteProjectDocument>>,
+    { id: string; doc: string; data: BodyType<DeleteProjectDocumentBody> }
+  > = (props) => {
+    const { id, doc, data } = props ?? {};
+
+    return deleteProjectDocument(id, doc, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteProjectDocumentMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteProjectDocument>>
+>;
+export type DeleteProjectDocumentMutationBody =
+  BodyType<DeleteProjectDocumentBody>;
+export type DeleteProjectDocumentMutationError = ErrorType<unknown>;
+
+export const useDeleteProjectDocument = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteProjectDocument>>,
+    TError,
+    { id: string; doc: string; data: BodyType<DeleteProjectDocumentBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteProjectDocument>>,
+  TError,
+  { id: string; doc: string; data: BodyType<DeleteProjectDocumentBody> },
+  TContext
+> => {
+  return useMutation(getDeleteProjectDocumentMutationOptions(options));
+};
+
 export const getGetProjectUrl = (id: string) => {
   return `/api/projects/${id}`;
 };
@@ -391,6 +1150,87 @@ export function useGetProject<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+export const getEditProjectUrl = (id: string) => {
+  return `/api/projects/${id}`;
+};
+
+export const editProject = async (
+  id: string,
+  editProjectBody: EditProjectBody,
+  options?: RequestInit,
+): Promise<EditProject200> => {
+  return customFetch<EditProject200>(getEditProjectUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(editProjectBody),
+  });
+};
+
+export const getEditProjectMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof editProject>>,
+    TError,
+    { id: string; data: BodyType<EditProjectBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof editProject>>,
+  TError,
+  { id: string; data: BodyType<EditProjectBody> },
+  TContext
+> => {
+  const mutationKey = ["editProject"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof editProject>>,
+    { id: string; data: BodyType<EditProjectBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return editProject(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type EditProjectMutationResult = NonNullable<
+  Awaited<ReturnType<typeof editProject>>
+>;
+export type EditProjectMutationBody = BodyType<EditProjectBody>;
+export type EditProjectMutationError = ErrorType<unknown>;
+
+export const useEditProject = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof editProject>>,
+    TError,
+    { id: string; data: BodyType<EditProjectBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof editProject>>,
+  TError,
+  { id: string; data: BodyType<EditProjectBody> },
+  TContext
+> => {
+  return useMutation(getEditProjectMutationOptions(options));
+};
 
 export const getGetProjectHistoryUrl = (
   id: string,

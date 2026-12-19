@@ -7,7 +7,7 @@ const blue = "#3B82F6",
   purple = "#8B5CF6",
   teal = "#14B8A6",
   green = "#22C55E";
-export const defaults: [string, string, string, [string, string][]][] = [
+export const defaults: [string, string, string, [string, string, string?][]][] = [
   [
     "Project Initiation",
     blue,
@@ -39,7 +39,7 @@ export const defaults: [string, string, string, [string, string][]][] = [
       ["Work in Progress", purple],
       ["Awaiting Client Inputs", amber],
       ["Awaiting External Dependency", "#F97316"],
-      ["On Hold", "#64748B"],
+      ["On Hold", "#64748B", "On Hold"],
       ["Execution Completed", green],
     ],
   ],
@@ -61,9 +61,9 @@ export const defaults: [string, string, string, [string, string][]][] = [
     "Final project completion and recording the project's outcome.",
     [
       ["Closure Pending", amber],
-      ["Completed Successfully", green],
-      ["Terminated", "#EF4444"],
-      ["Cancelled", "#64748B"],
+      ["Completed Successfully", green, "Completed"],
+      ["Terminated", "#EF4444", "Terminated"],
+      ["Cancelled", "#64748B", "Cancelled"],
     ],
   ],
 ];
@@ -101,11 +101,12 @@ export async function initializePipeline(tx: Tx, apply = false) {
     await tx
       .insert(projectStatuses)
       .values(
-        items.map(([name, color], j) => ({
+        items.map(([name, color, lifecycle = "Ongoing"], j) => ({
           stageId: stage.id,
           name,
           color,
           position: j + 1,
+          lifecycle,
           initial: i === 0 && j === 0,
         })),
       );

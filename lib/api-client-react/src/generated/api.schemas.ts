@@ -14,6 +14,7 @@ export interface ProjectStep {
   /** @nullable */
   stageId: string | null;
   initial: boolean;
+  lifecycle?: string;
 }
 
 export interface ProjectConfigInput {
@@ -26,6 +27,7 @@ export interface ProjectConfigInput {
   position?: number;
   initial?: boolean;
   remove?: boolean;
+  lifecycle?: string;
 }
 
 export interface ProjectSnapshot {
@@ -63,6 +65,38 @@ export type ProjectInitialization = {
   status: string;
 };
 
+export type ProjectDeliveryOwner = {
+  id: string;
+  name: string;
+};
+
+export type ProjectDeliveryTeamItem = {
+  id: string;
+  name: string;
+};
+
+export type ProjectDelivery = {
+  name?: string;
+  description?: string;
+  plannedStart?: string;
+  actualStart?: string;
+  target?: string;
+  completion?: string;
+  lifecycle?: string;
+  owner?: ProjectDeliveryOwner;
+  team?: ProjectDeliveryTeamItem[];
+};
+
+export type ProjectRemindersItem = {
+  id: string;
+  date: string;
+  time: string;
+  assignee: string;
+  name: string;
+  state: string;
+  note: string;
+};
+
 export interface Project {
   visitedStageIds?: string[];
   initialization?: ProjectInitialization;
@@ -77,7 +111,23 @@ export interface Project {
   updatedAt: string;
   snapshot: ProjectSnapshot;
   canViewLead: boolean;
+  delivery?: ProjectDelivery;
+  reminders?: ProjectRemindersItem[];
+  convertedBy?: string;
 }
+
+export type ProjectPageSummary = {
+  ongoing?: number;
+  completed?: number;
+  held?: number;
+  overdue?: number;
+  unassigned?: number;
+};
+
+export type ProjectPagePeopleItem = {
+  id: string;
+  name: string;
+};
 
 export interface ProjectPage {
   rows: Project[];
@@ -86,6 +136,8 @@ export interface ProjectPage {
   services: string[];
   owners: string[];
   handlers: string[];
+  summary?: ProjectPageSummary;
+  people?: ProjectPagePeopleItem[];
 }
 
 export interface ProjectProgress {
@@ -96,6 +148,12 @@ export interface ProjectProgress {
   revision: number;
   note: string;
   requestId: string;
+  reason?: string;
+  completion?: string;
+  reopen?: boolean;
+  followDate?: string;
+  followTime?: string;
+  assignedTo?: string;
 }
 
 export interface ProjectEvent {
@@ -113,6 +171,9 @@ export interface ProjectEvent {
   /** @nullable */
   status: string | null;
   note: string;
+  kind?: string;
+  /** @nullable */
+  documentId?: string | null;
 }
 
 export interface ProjectHistory {
@@ -709,6 +770,94 @@ export type GetProjectsParams = {
   direction?: string;
   page?: number;
   size?: number;
+  deliveryOwner?: string;
+  team?: string;
+  lifecycle?: string;
+  overdue?: string;
+  unassigned?: string;
+  today?: string;
+};
+
+export type GetDeliveryReaders200Item = {
+  id: string;
+  name: string;
+};
+
+export type GetDeliveryReminders200Item = {
+  id: string;
+  projectId: string;
+  date: string;
+  time: string;
+  name: string;
+};
+
+export type GetLinkedProject200 = {
+  /** @nullable */
+  id: string | null;
+};
+
+export type GetProjectRecipients200Item = {
+  id: string;
+  name: string;
+};
+
+export type ChangeProjectReminderBody = {
+  revision: number;
+  requestId: string;
+  action: string;
+  date?: string;
+  time?: string;
+  assignee?: string;
+};
+
+export type ChangeProjectReminder200 = {
+  success: boolean;
+};
+
+export type GetProjectDocuments200Item = {
+  id: string;
+  name: string;
+  projectId: string;
+  mime: string;
+  size: number;
+  createdAt: string;
+  uploader: string;
+};
+
+export type AddProjectDocumentParams = {
+  revision: number;
+  requestId: string;
+  name: string;
+};
+
+export type AddProjectDocument201 = {
+  id: string;
+};
+
+export type DeleteProjectDocumentBody = {
+  revision: number;
+  requestId: string;
+};
+
+export type DeleteProjectDocument200 = {
+  success: boolean;
+};
+
+export type EditProjectBody = {
+  revision: number;
+  requestId: string;
+  name?: string;
+  description?: string;
+  plannedStart?: string;
+  actualStart?: string;
+  target?: string;
+  completion?: string;
+  owner?: string;
+  team?: string[];
+};
+
+export type EditProject200 = {
+  success: boolean;
 };
 
 export type GetProjectHistoryParams = {

@@ -91,3 +91,17 @@ mtime_ms = 1797657734918
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/0018060b-8e5d-4a3e-aa82-753411cc9895/8e10b997-f346-4a0b-b0f6-f4e1734cff33"
 storage_version_token = "1797657746431045"
 content_type = "text/html"
+
+[[outputs]]
+id = "DGmCsg3kGPolK7W1w2cYH"
+uri = "file://generated-artifacts/SparkLead-Delivery-Verification.html"
+type = "html"
+title = "SparkLead project management — development verification"
+description = "Changes, permissions, migration, integrity checks, browser results, 21 captures and remaining release checks."
+logical_id = "b0e02c7d-322e-4138-90d1-27c4103d4126"
+content_hash = "sha256:39274eadfb156e63a4e70f59670c5f63d057bbc3b9bbec2e81d4965572eadace"
+size = 1534197
+mtime_ms = 1797661756582
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/b0e02c7d-322e-4138-90d1-27c4103d4126/d533d84a-a7c6-484d-a1bd-84e9cd15a8eb"
+storage_version_token = "1797661766347678"
+content_type = "text/html"

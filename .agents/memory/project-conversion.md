@@ -19,3 +19,9 @@ The later Complete Missing Project Management Functionality brief approves indep
 **Why:** The user explicitly approved these enhancements, but requires clarification on unresolved permission policy and separate approval for production migration and publication. The historical dashboard is not evidence of which database serves the custom domain.
 
 **How to apply:** Check which decisions have been explicitly approved before extending project behaviour. Do not initialise or backfill a database based on the historical screenshots.
+
+Delivery owner and team must be active existing project readers; unassigned until explicitly set. Preserve prior legitimate project access. No assignment grants originating lead access. New project actions default to admins and must each remain role-configurable.
+
+**Why:** The user confirmed these rules; independent delivery assignments must not implicitly grant privileges or rewrite sales history.
+
+**How to apply:** Check project read and scope before individual actions and check Lead permissions separately. Do not infer delivery ownership from a sales assignment.

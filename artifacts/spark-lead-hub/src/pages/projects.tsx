@@ -1,5 +1,12 @@
+import { localDay } from "@/components/projects/data";
+import { formatShortDate } from "@/lib/utils";
 import { useState, useEffect, useRef } from "react";
-import { FolderKanban, Search, ArrowUpDown, SlidersHorizontal } from "lucide-react";
+import {
+  FolderKanban,
+  Search,
+  ArrowUpDown,
+  SlidersHorizontal,
+} from "lucide-react";
 import {
   useGetProjects,
   useGetProjectPipeline,
@@ -11,7 +18,9 @@ import { TablePagination } from "@/components/table-pagination";
 import { LeadDetailSheet } from "@/components/lead-detail-sheet";
 import { ProjectPanel, Labels, date, money } from "@/components/projects/panel";
 export function Projects() {
-  const [id, select] = useState(""),
+  const [id, select] = useState(
+      () => new URLSearchParams(window.location.search).get("project") || "",
+    ),
     [lead, setLead] = useState("");
   const opener = useRef<HTMLButtonElement | null>(null);
   const [filters, set] = useState<GetProjectsParams>({}),
@@ -26,9 +35,21 @@ export function Projects() {
     return () => clearTimeout(t);
   }, [search, filters.q]);
   const [expanded, toggle] = useState(false);
-  const active = [filters.company, filters.service, filters.stage, filters.status, filters.owner, filters.handler].filter(Boolean).length;
+  const active = [
+    filters.company,
+    filters.service,
+    filters.stage,
+    filters.status,
+    filters.owner,
+    filters.handler,
+    filters.deliveryOwner,
+    filters.team,
+    filters.lifecycle,
+    filters.overdue,
+    filters.unassigned,
+  ].filter(Boolean).length;
   const size = filters.size ?? 10;
-  const params = { ...filters, page, size };
+  const params = { ...filters, page, size, today: localDay() };
   const query = useGetProjects(params, {
       query: { queryKey: getGetProjectsQueryKey(params), staleTime: 0 },
     }),
@@ -111,6 +132,26 @@ export function Projects() {
           </p>
         </div>
       </div>
+      {data?.summary && (
+        <dl
+          className="pj-summary"
+          aria-label="Projects matching current filters"
+        >
+          {Object.entries({
+            Total: data.total,
+            Ongoing: data.summary.ongoing,
+            Completed: data.summary.completed,
+            "On Hold": data.summary.held,
+            Overdue: data.summary.overdue,
+            Unassigned: data.summary.unassigned,
+          }).map(([label, n]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{n}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <div className="pj-box pj-filter">
         <label className="pj-row">
           <Search size={17} />
@@ -121,26 +162,81 @@ export function Projects() {
             onChange={(e) => type(e.target.value)}
           />
         </label>
-        <button className="btn btn-secondary pj-toggle" aria-expanded={expanded} aria-controls="project-filters" onClick={() => toggle(!expanded)}>
+        <button
+          className="btn btn-secondary pj-toggle"
+          aria-expanded={expanded}
+          aria-controls="project-filters"
+          onClick={() => toggle(!expanded)}
+        >
           <SlidersHorizontal size={16} /> Filters{active ? ` (${active})` : ""}
         </button>
-        <div id="project-filters" className="pj-options" data-expanded={expanded}>
-        {options("company", "All Companies", data?.companies)}
-        {options("service", "All Services", data?.services)}
-        {options("stage", "All Stages")}
-        {options("status", "All Statuses")}
-        {options("owner", "All Owners", data?.owners)}
-        {options("handler", "All Handlers", data?.handlers)}
-        <button
-          className="btn btn-ghost"
-          onClick={() => {
-            type("");
-            set({ sort: filters.sort, direction: filters.direction, size: filters.size });
-            go(1);
-          }}
+        <div
+          id="project-filters"
+          className="pj-options"
+          data-expanded={expanded}
         >
-          Clear filters
-        </button>
+          {options("company", "All Companies", data?.companies)}
+          {options("service", "All Services", data?.services)}
+          {options("stage", "All Stages")}
+          {options("status", "All Statuses")}
+          {(["deliveryOwner", "team"] as const).map((k) => {
+            const label = k === "team" ? "Team member" : "Project owner";
+            return (
+              <CustomSelect
+                key={k}
+                placeholder={label}
+                searchable
+                value={filters[k] || ""}
+                options={[
+                  { value: "", label },
+                  ...(data?.people || []).map((x) => ({
+                    value: x.id,
+                    label: x.name,
+                  })),
+                ]}
+                onChange={(v) => update({ [k]: v })}
+              />
+            );
+          })}
+          <CustomSelect
+            placeholder="All lifecycles"
+            value={filters.lifecycle || ""}
+            options={[
+              "",
+              "Ongoing",
+              "On Hold",
+              "Completed",
+              "Cancelled",
+              "Terminated",
+            ].map((value) => ({ value, label: value || "All lifecycles" }))}
+            onChange={(lifecycle) => update({ lifecycle })}
+          />
+          {(["overdue", "unassigned"] as const).map((k) => (
+            <button
+              key={k}
+              className="btn btn-secondary"
+              aria-pressed={!!filters[k]}
+              onClick={() => update({ [k]: filters[k] ? undefined : "1" })}
+            >
+              {k === "overdue" ? "Overdue" : "Unassigned"}
+            </button>
+          ))}
+          {options("owner", "Lead owner", data?.owners)}
+          {options("handler", "Deal handler", data?.handlers)}
+          <button
+            className="btn btn-ghost"
+            onClick={() => {
+              type("");
+              set({
+                sort: filters.sort,
+                direction: filters.direction,
+                size: filters.size,
+              });
+              go(1);
+            }}
+          >
+            Clear filters
+          </button>
         </div>
       </div>
       <section className="pj-box pj-table">
@@ -180,7 +276,9 @@ export function Projects() {
             Could not load projects. Retry
           </button>
         ) : !data || config.isLoading ? (
-          <div role="status" className="empty-state">Loading projects…</div>
+          <div role="status" className="empty-state">
+            Loading projects…
+          </div>
         ) : !data.rows.length ? (
           <div className="empty-state">
             <FolderKanban />
@@ -195,8 +293,9 @@ export function Projects() {
                   <tr>
                     <th>{sort("name", "Project")} / Company</th>
                     <th>Service / Value</th>
-                    <th>Owner / Handler</th>
+                    <th>Project Owner</th>
                     <th>Stage / Status</th>
+                    <th>Target</th>
                     <th>{sort("created", "Converted")}</th>
                     <th>{sort("updated", "Updated")}</th>
                   </tr>
@@ -205,12 +304,17 @@ export function Projects() {
                   {data.rows.map((p) => {
                     const s = p.snapshot;
                     return (
-                      <tr key={p.id} onClick={e => { opener.current = e.currentTarget.querySelector("button"); select(p.id); }}>
+                      <tr
+                        key={p.id}
+                        onClick={(e) => {
+                          opener.current =
+                            e.currentTarget.querySelector("button");
+                          select(p.id);
+                        }}
+                      >
                         <td>
-                          <button
-                            className="text-left font-semibold"
-                          >
-                            {s.name}
+                          <button className="text-left font-semibold">
+                            {p.delivery?.name ?? s.name}
                           </button>
                           <small>{s.companies.join(", ") || "—"}</small>
                         </td>
@@ -218,12 +322,25 @@ export function Projects() {
                           {s.service || "—"}
                           <small>{money(s.finalValue)}</small>
                         </td>
-                        <td data-title="Owner / Handler">
-                          {s.owner || "—"}
-                          <small>{s.handler || "—"}</small>
+                        <td data-title="Project Owner">
+                          {p.delivery?.owner?.name || "Unassigned"}
                         </td>
                         <td data-title="Stage / Status">
                           <Labels p={p} steps={steps} />
+                          <small>{p.delivery?.lifecycle || "Ongoing"}</small>
+                        </td>
+                        <td data-title="Target completion">
+                          {p.delivery?.target
+                            ? formatShortDate(p.delivery.target)
+                            : "Not set"}
+                          {p.delivery?.target &&
+                            p.delivery.target < localDay() &&
+                            (p.delivery.lifecycle || "Ongoing") ===
+                              "Ongoing" && (
+                              <small style={{ color: "var(--danger)" }}>
+                                Overdue
+                              </small>
+                            )}
                         </td>
                         <td data-title="Converted">
                           {date(p.createdAt, true)}
@@ -266,7 +383,11 @@ export function Projects() {
           steps={steps}
           close={() => {
             select("");
-            requestAnimationFrame(() => opener.current?.focus({preventScroll: true}));
+            if (window.location.search)
+              window.history.replaceState(null, "", window.location.pathname);
+            requestAnimationFrame(() =>
+              opener.current?.focus({ preventScroll: true }),
+            );
           }}
           viewLead={setLead}
         />

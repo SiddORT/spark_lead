@@ -18,4 +18,10 @@ export type GetProjectsParams = {
   direction?: string;
   page?: number;
   size?: number;
+  deliveryOwner?: string;
+  team?: string;
+  lifecycle?: string;
+  overdue?: string;
+  unassigned?: string;
+  today?: string;
 };

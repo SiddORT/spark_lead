@@ -15,4 +15,5 @@ export interface ProjectStep {
   /** @nullable */
   stageId: string | null;
   initial: boolean;
+  lifecycle?: string;
 }

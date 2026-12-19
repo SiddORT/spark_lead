@@ -5,7 +5,9 @@
  * Spark Lead Hub API
  * OpenAPI spec version: 0.1.0
  */
+import type { ProjectDelivery } from "./projectDelivery";
 import type { ProjectInitialization } from "./projectInitialization";
+import type { ProjectRemindersItem } from "./projectRemindersItem";
 import type { ProjectSnapshot } from "./projectSnapshot";
 
 export interface Project {
@@ -22,4 +24,7 @@ export interface Project {
   updatedAt: string;
   snapshot: ProjectSnapshot;
   canViewLead: boolean;
+  delivery?: ProjectDelivery;
+  reminders?: ProjectRemindersItem[];
+  convertedBy?: string;
 }

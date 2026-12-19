@@ -1,3 +1,5 @@
+import {useDelivery} from './projects/data';
+import {useQuery} from '@tanstack/react-query';
 import { calendarDate } from "@/lib/utils";
 import * as apiKeys from "@workspace/api-client-react";
 import { useState, useEffect, useRef } from "react";
@@ -1331,6 +1333,9 @@ export function LeadDetailSheet({
   const { token }                      = useAuth();
   const { data: lead }                 = useGetLead(leadId || "", { query: { queryKey: apiKeys.getGetLeadQueryKey(leadId || ""), enabled: !!leadId } });
   const { data: notesData }            = useGetLeadNotes(leadId || "", { query: { queryKey: apiKeys.getGetLeadNotesQueryKey(leadId || ""), enabled: !!leadId } });
+  const {can,request}=useDelivery();
+  const [,openRoute]=useLocation();
+  const link=useQuery<{id:string|null}>({queryKey:['/api/projects/linked',leadId,lead?.pipelineStatusId,lead?.outcome],queryFn:()=>request('linked/'+leadId),enabled:open&&!!leadId&&!!lead&&can('read')});
   const notesCount                     = (notesData as any[])?.length ?? 0;
   const { users }                      = useUserMap();
   const { data: teamMembers = [] }     = useGetTeamMembers();
@@ -1593,6 +1598,7 @@ export function LeadDetailSheet({
           else if (!event.shiftKey && event.target === last) { event.preventDefault(); first?.focus(); }
         }}>
 
+        {can('read')&&link.data?.id&&<div className="pj-row" style={{padding:'6px 18px',background:'var(--bg-subtle)',display:'flex',alignItems:'center',justifyContent:'space-between',fontSize:12}}><span>Converted to project</span><button className="btn btn-secondary btn-sm" onClick={()=>{onOpenChange(false);if(window.location.pathname!='/projects')openRoute('/projects?project='+link.data.id)}}>View Project</button></div>}
         {/* ── Top bar ── */}
         <div className="sheet-topbar">
           <div className="sheet-lead-identity">

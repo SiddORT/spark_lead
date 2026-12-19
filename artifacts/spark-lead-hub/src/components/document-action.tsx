@@ -17,6 +17,7 @@ export function DocumentAction({
   ...props
 }: Props) {
   const { token } = useAuth();
+  const [manual, setManual] = useState("");
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<{
     href: string;
@@ -37,11 +38,12 @@ export function DocumentAction({
   }, [preview]);
   async function open() {
     fallback.current?.();
+    setManual("");
     setBusy(true);
     const notice = toast.loading(download ? "Preparing download…" : "Opening document…");
     const controller = (pending.current = new AbortController());
     try {
-      if (!url.startsWith(`${import.meta.env.BASE_URL}api/storage/objects/`))
+      if (!url.startsWith(`${import.meta.env.BASE_URL}api/storage/objects/`) && !(url.startsWith(`${import.meta.env.BASE_URL}api/projects/`) && /projects\/[a-f0-9-]{36}\/documents\/[a-f0-9-]{36}$/.test(url)))
         throw Error();
       const res = await fetch(url, {
         headers: { Authorization: `Bearer ${token}` },
@@ -79,7 +81,10 @@ export function DocumentAction({
           fallback.current = null;
         };
         requestAnimationFrame(() => opener.current?.focus({preventScroll:true}));
-        setTimeout(() => URL.revokeObjectURL(href), 60000);
+        if(opener.current?.closest(".pj-panel"))setManual(href);
+        const timer=setTimeout(()=>{setManual('');fallback.current?.()},60000);
+        const cleanup=fallback.current;
+        fallback.current=()=>{clearTimeout(timer);cleanup()};
       }
     } catch {
       if (!controller.signal.aborted)
@@ -103,6 +108,7 @@ export function DocumentAction({
       >
         {busy ? (download ? "Preparing…" : "Opening…") : children}
       </button>
+      {manual&&<a className="pj-link" href={manual} download={name}>Save {name} directly</a>}
       {preview &&
         createPortal(
           <dialog
@@ -142,7 +148,7 @@ export function DocumentAction({
               </object>
             )}
           </dialog>,
-          document.body,
+          opener.current?.closest(".pj-panel") ?? document.body,
         )}
     </>
   );

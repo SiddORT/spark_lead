@@ -16,4 +16,5 @@ export interface ProjectConfigInput {
   position?: number;
   initial?: boolean;
   remove?: boolean;
+  lifecycle?: string;
 }

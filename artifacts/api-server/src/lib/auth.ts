@@ -139,6 +139,7 @@ export async function getPermissionsForRole(role: string): Promise<Record<string
         perms[r][a] = true;
       }
     }
+    for (const action of ['edit_details','assign_owner','manage_team','manage_dates','manage_followups','timeline','upload_files','view_files','delete_files','complete','cancel','terminate','reopen']) perms.projects[action] = true;
     return perms;
   }
 
