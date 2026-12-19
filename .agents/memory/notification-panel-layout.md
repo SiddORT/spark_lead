@@ -14,3 +14,9 @@ Project notifications: “Option 1 — Existing follow-ups only.”
 **Why:** The user explicitly prohibited additional notification triggers, channels or business rules without approval.
 
 **How to apply:** Keep the shared Lead reminder behavior. Do not introduce per-open read receipts, assignment, stage, lifecycle or target-date alerts without approval.
+
+Check the Projects notification panel and drawer on a fresh authenticated direct visit before opening Pipeline.
+
+**Why:** A visit to Pipeline can populate shared styles for the rest of the session and hide a Projects cold-load styling regression. A zero document overflow measurement alone did not catch the cramped layout.
+
+**How to apply:** After changing route loading, verify both the Projects page and its actual project drawer, not only the bell popover, on a fresh navigation.

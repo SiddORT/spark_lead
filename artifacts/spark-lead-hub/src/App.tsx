@@ -8,20 +8,22 @@ import { Layout } from "@/components/layout";
 import { ThemeProvider } from "@/components/theme-provider";
 const Dashboard = React.lazy(() => import("@/pages/dashboard").then(m => ({default: m.Dashboard})));
 const KanbanBoard = React.lazy(() => import("@/pages/kanban").then(m => ({default: m.KanbanBoard})));
-import { NewLead } from "@/pages/leads-new";
+const NewLead = React.lazy(() => import("@/pages/leads-new").then(m => ({default: m.NewLead})));
 const Analytics = React.lazy(() => import("@/pages/analytics").then(m => ({default: m.Analytics})));
-import { Team } from "@/pages/team";
-import { Companies, Services } from "@/pages/master-data";
-import { Projects } from "./pages/projects";
-import { PipelineMaster } from "@/pages/pipeline-master";
-import { Permissions, AuditLog } from "@/pages/admin";
+const Team = React.lazy(() => import("@/pages/team").then(m => ({default: m.Team})));
+const Companies = React.lazy(() => import("@/pages/master-data").then(m => ({default: m.Companies})));
+const Services = React.lazy(() => import("@/pages/master-data").then(m => ({default: m.Services})));
+const Projects = React.lazy(() => import("./pages/projects").then(m => ({default: m.Projects})));
+const PipelineMaster = React.lazy(() => import("@/pages/pipeline-master").then(m => ({default: m.PipelineMaster})));
+const Permissions = React.lazy(() => import("@/pages/admin").then(m => ({default: m.Permissions})));
+const AuditLog = React.lazy(() => import("@/pages/admin").then(m => ({default: m.AuditLog})));
 import NotFound from "@/pages/not-found";
 import { AuthPage } from "@/pages/auth";
 import { RequestAccess } from "@/pages/request-access";
 import { AccessDenied } from "@/pages/access-denied";
 import { SetPassword } from "@/pages/set-password";
 import { Profile } from "@/pages/profile";
-import { FollowUp } from "@/pages/follow-up";
+const FollowUp = React.lazy(() => import("@/pages/follow-up").then(m => ({default: m.FollowUp})));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -144,7 +146,11 @@ function PermissionRoute({
 function ProtectedLayout({ children }: { children: React.ReactNode }) {
   return (
     <ProtectedRoute>
-      <Layout>{children}</Layout>
+      <Layout>
+        <React.Suspense fallback={<div className="page" role="status">Loading…</div>}>
+          {children}
+        </React.Suspense>
+      </Layout>
     </ProtectedRoute>
   );
 }
@@ -163,10 +169,10 @@ function Router() {
 
       {/* ── Always-accessible protected pages ── */}
       <Route path="/">
-        <ProtectedLayout><React.Suspense fallback={<div className="page" role="status">Loading…</div>}><Dashboard /></React.Suspense></ProtectedLayout>
+        <ProtectedLayout><Dashboard /></ProtectedLayout>
       </Route>
       <Route path="/kanban">
-        <ProtectedLayout><React.Suspense fallback={<div className="page" role="status">Loading…</div>}><KanbanBoard /></React.Suspense></ProtectedLayout>
+        <ProtectedLayout><KanbanBoard /></ProtectedLayout>
       </Route>
       <Route path="/follow-up">
         <ProtectedLayout><FollowUp /></ProtectedLayout>
@@ -183,7 +189,7 @@ function Router() {
       <Route path="/analytics">
         <ProtectedLayout>
           <PermissionRoute resource="reports" action="read">
-            <React.Suspense fallback={<div className="page" role="status">Loading…</div>}><Analytics /></React.Suspense>
+            <Analytics />
           </PermissionRoute>
         </ProtectedLayout>
       </Route>

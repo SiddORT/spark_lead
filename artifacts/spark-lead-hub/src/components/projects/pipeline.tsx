@@ -17,7 +17,6 @@ import {
 } from "lucide-react";
 import { useAuth } from "../auth-provider";
 import { toast } from "sonner";
-import "./projects.css";
 export function ProjectPipeline({ tabs }: { tabs: React.ReactNode }) {
   const { hasPermission } = useAuth(),
     can = hasPermission("project_pipeline", "update");

@@ -356,37 +356,42 @@ router.get("/", requireAuth, requirePermission("leads", "read"), async (req: Aut
       }
     }
 
-    const result = await Promise.all(
-      leads.map(async (lead) => {
-        const linkedCompanies = await db
-          .select({ company: companiesTable })
-          .from(leadCompaniesTable)
-          .leftJoin(companiesTable, eq(leadCompaniesTable.companyId, companiesTable.id))
-          .where(eq(leadCompaniesTable.leadId, lead.id));
+    // Limit both lookups to the leads already visible to this viewer.
+    const links = leadIds.length ? await db
+      .select({ leadId: leadCompaniesTable.leadId, company: companiesTable })
+      .from(leadCompaniesTable)
+      .leftJoin(companiesTable, eq(leadCompaniesTable.companyId, companiesTable.id))
+      .where(inArray(leadCompaniesTable.leadId, leadIds)) : [];
+    const byLead = new Map<string, typeof links>();
+    for (const link of links) {
+      const group = byLead.get(link.leadId);
+      if (group) group.push(link);
+      else byLead.set(link.leadId, [link]);
+    }
+    const serviceIds = [...new Set(leads.flatMap(l => l.serviceId ? [l.serviceId] : []))];
+    const services = serviceIds.length ? await db
+      .select({ id: servicesTable.id, name: servicesTable.name })
+      .from(servicesTable).where(inArray(servicesTable.id, serviceIds)) : [];
+    const names = new Map(services.map(s => [s.id, s.name]));
 
-        let serviceName: string | null = null;
-        if (lead.serviceId) {
-          const svc = await db.select().from(servicesTable).where(eq(servicesTable.id, lead.serviceId)).limit(1);
-          serviceName = svc[0]?.name || null;
-        }
-
-        const stageInfo = lead.pipelineStageId
-          ? allStages.find((s) => s.id === lead.pipelineStageId) || null
-          : null;
-        const statusInfo = lead.pipelineStatusId
-          ? allStatuses.find((s) => s.id === lead.pipelineStatusId) || null
-          : null;
-
-        return formatLead({
-          ...lead,
-          serviceName,
-          companies: linkedCompanies.map((lc) => lc.company),
-          stageInfo,
-          statusInfo,
-          activeFollowUpDate: latestNoteFollowUpMap.get(lead.id) ?? lead.followUpDate ?? null,
-        });
-      })
-    );
+    const result = leads.map(lead => {
+      const linkedCompanies = byLead.get(lead.id) ?? [];
+      const serviceName = lead.serviceId ? names.get(lead.serviceId) || null : null;
+      const stageInfo = lead.pipelineStageId
+        ? allStages.find((s) => s.id === lead.pipelineStageId) || null
+        : null;
+      const statusInfo = lead.pipelineStatusId
+        ? allStatuses.find((s) => s.id === lead.pipelineStatusId) || null
+        : null;
+      return formatLead({
+        ...lead,
+        serviceName,
+        companies: linkedCompanies.map((lc) => lc.company),
+        stageInfo,
+        statusInfo,
+        activeFollowUpDate: latestNoteFollowUpMap.get(lead.id) ?? lead.followUpDate ?? null,
+      });
+    });
 
     res.json(result);
   } catch (err) {
@@ -418,7 +423,7 @@ router.post("/", requireAuth, requirePermission("leads", "create"), async (req: 
         company: data.company || null,
         leadOwner: data.leadOwner || null,
         dealHandler: data.dealHandler || null,
-        dealValue: data.dealValue || null,
+        dealValue: data.dealValue === 0 ? "0" : data.dealValue || null,
         finalValue: data.finalValue == null ? null : String(data.finalValue),
         closureNote: data.closureNote || null,
         followUpDate: data.followUpDate || null,

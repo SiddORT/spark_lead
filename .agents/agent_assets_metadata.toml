@@ -133,3 +133,17 @@ mtime_ms = 1797667282115
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/41796f64-d0ac-4538-b925-5b892fa9ec53/97a40b5c-de2b-46f4-8780-c35d0801d165"
 storage_version_token = "1797667293497161"
 content_type = "text/html"
+
+[[outputs]]
+id = "5jGhLgK5HWK90Jx6tIZH_"
+uri = "file://generated-artifacts/SparkLead-Development-Acceptance.html"
+type = "html"
+title = "SparkLead — Development acceptance and regression report"
+description = "Module and permission matrices, nine final screenshots, measured performance, reporting analysis, 24-table integrity comparison and remaining blockers."
+logical_id = "dd0d2d3b-62f0-4b01-8356-609831aba83d"
+content_hash = "sha256:c1cc2b501914ec5fe702513c5b18c4703ec7b8020fa1d49f3a2c385de47c362a"
+size = 560812
+mtime_ms = 1797670665819
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/dd0d2d3b-62f0-4b01-8356-609831aba83d/b0822b70-7a41-401d-898c-22069e1af76d"
+storage_version_token = "1797670696370267"
+content_type = "text/html"
