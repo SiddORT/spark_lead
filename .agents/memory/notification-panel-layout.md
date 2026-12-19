@@ -9,11 +9,11 @@ A missing handler line can be correct. Test the actual bell row, not the corresp
 
 **How to apply:** Use a temporary fixture due before both local dates but newer than the other overdue dates. Verify its presence inside the panel before measuring hover, and include another fixture without a handler.
 
-Project notifications: “Option 1 — Existing follow-ups only.”
+Project deadlines use Asia/Kolkata calendar days. Planned start and target completion in-app reminders are now explicitly authorised alongside existing follow-ups.
 
-**Why:** The user explicitly prohibited additional notification triggers, channels or business rules without approval.
+**Why:** The user confirmed On Hold does not pause unresolved obligations and the Overdue counter covers more than missed completion targets.
 
-**How to apply:** Keep the shared Lead reminder behavior. Do not introduce per-open read receipts, assignment, stage, lifecycle or target-date alerts without approval.
+**How to apply:** Count each accessible filtered Ongoing or On Hold Project once for any missed unresolved start, target or follow-up. Count individual eligible reminders in the bell for the Project Owner (dates) or assignee (follow-ups) from the preceding IST calendar day. No broadcasts, unrelated Lead changes or external delivery.
 
 Check the Projects notification panel and drawer on a fresh authenticated direct visit before opening Pipeline.
 
