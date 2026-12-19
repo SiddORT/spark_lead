@@ -3,3 +3,4 @@
 - [Notification bell panel layout](notification-panel-layout.md) — stress a full list across browser dates; a missing user row can mean there is no handler.
 - [Slides artifact setup quirks](slides-artifact-setup.md) — fresh scaffolds may need missing catalog entries added to pnpm-workspace.yaml; workflows are named `artifacts/<slug>: web`.
 - [Project conversion policy](project-conversion.md) — confirmed status precedence, one-time closure field filling and project visibility defaults.
+- [React refresh and authentication](auth-refresh.md) — mismatched module timestamps can explain a missing-provider error even with the correct component tree.

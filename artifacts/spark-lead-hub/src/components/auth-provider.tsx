@@ -1,32 +1,12 @@
 import { Timer } from "lucide-react";
 import * as apiKeys from "@workspace/api-client-react";
-import { createContext, useContext, useEffect, useRef, useCallback, useState, ReactNode } from "react";
+import { useEffect, useRef, useCallback, useState, ReactNode } from "react";
 import { useGetMe, setUnauthorizedHandler } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 
-type PermissionMap = Record<string, Record<string, boolean>>;
-
-interface AuthContextType {
-  user: any;
-  token: string | null;
-  setToken: (token: string | null) => void;
-  loading: boolean;
-  role?: string;
-  permissions?: PermissionMap;
-  hasPermission: (resource: string, action: string) => boolean;
-  refreshPermissions: () => void;
-  isWhitelisted?: boolean;
-  signOut: () => void;
-}
-
-const AuthContext = createContext<AuthContextType | null>(null);
-
-export function useAuth() {
-  const context = useContext(AuthContext);
-  if (!context) throw new Error("useAuth must be used within AuthProvider");
-  return context;
-}
+import { AuthContext, useAuth, type PermissionMap } from "./auth-context";
+export { useAuth };
 
 const IDLE_TIMEOUT     = 15 * 60 * 1000; // 15 min → auto logout (true inactivity)
 const WARN_BEFORE      =  2 * 60 * 1000; // show popup 2 min before
