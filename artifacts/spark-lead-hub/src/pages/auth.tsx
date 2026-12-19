@@ -33,7 +33,7 @@ export function AuthPage() {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.toLowerCase(), password }),
+        body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -43,7 +43,6 @@ export function AuthPage() {
         }
         throw new Error(data.message || "Login failed");
       }
-      localStorage.setItem("slh_token", data.token);
       setToken(data.token);
       setLocation("/");
     } catch (err: any) {

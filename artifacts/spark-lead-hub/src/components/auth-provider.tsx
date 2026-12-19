@@ -123,7 +123,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryClient.clear();
     setToken(null);
     try { localStorage.removeItem(ACTIVITY_KEY); } catch {}
-    try { localStorage.setItem('slh_logout', String(Date.now())); } catch {}
     // Tag the redirect so /auth can show the right message
     const suffix = reason === 'inactivity' ? '?reason=inactivity' : reason === 'expired' ? '?reason=expired' : '';
     setLocation('/auth' + suffix);
@@ -160,11 +159,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // If another tab reports activity, treat it as activity here too.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
-      if (e.key === 'slh_logout') signOut('manual');
-      if (e.key === 'slh_token' && !e.newValue) signOut('manual');
-      if (e.key === 'slh_token' && e.newValue && e.newValue !== tokenRef.current) {
-        setTokenState(e.newValue);
-        tokenRef.current = e.newValue;
+      // Token removal already notifies every other tab. Never echo logout
+      // events back to storage, or a delayed event can erase a new login.
+      if (e.key === 'slh_token' && e.storageArea === localStorage) {
+        const current = localStorage.getItem('slh_token');
+        if (current === tokenRef.current) return;
+        tokenRef.current = current;
+        clearAllTimers();
+        setShowWarning(false);
+        prevPermsRef.current = undefined;
+        queryClient.clear();
+        setTokenState(current);
+        if (!current) setLocation('/auth');
       }
       if (e.key === ACTIVITY_KEY && e.newValue) {
         // Activity recorded in another tab — dismiss our warning if up
@@ -173,7 +179,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
-  }, [signOut]);
+  }, [clearAllTimers, queryClient, setLocation]);
 
   // ── Centralized activity recorder ──────────────────────────────────────
   // Writes the wall-clock timestamp of the last user interaction to
