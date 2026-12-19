@@ -63,3 +63,17 @@ mtime_ms = 1797629305401
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/e8eb26d5-71e3-4291-9846-0d94b582273c/1c13f1e7-fae8-4837-b9b3-bd1639d79cb8"
 storage_version_token = "1797629315997975"
 content_type = "text/html"
+
+[[outputs]]
+id = "nrh6QANn2nKfSzEEOvIE9"
+uri = "file://docs/sparklead-project-decisions.html"
+type = "html"
+title = "SparkLead · Ten project decisions"
+description = "Current behavior, development evidence, recommendations, access controls and migration implications for all ten proposals."
+logical_id = "e982090b-4881-4bd9-a9bc-005b36c70ed1"
+content_hash = "sha256:34d3a03871baa3cc9ff865f3ed70aee51ffe2ca70861ad76a45acde16a02aaf8"
+size = 16371
+mtime_ms = 1797655478294
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/e982090b-4881-4bd9-a9bc-005b36c70ed1/9280c7b8-6d93-4630-82ea-83df5cb9af67"
+storage_version_token = "1797655490591331"
+content_type = "text/html"

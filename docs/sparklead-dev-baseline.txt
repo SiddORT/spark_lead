@@ -1,0 +1,73 @@
+BEGIN
+SET
+dataset,rows,fingerprint
+leads,25,4562f6db44f4d84a96ae95a106d14de4
+lead_activities,234,7818c8b69c7ddf6e302080b780630b59
+lead_notes,50,e909424b7f0278d2ce321910314711c0
+lead_documents,8,ce87a30129d642ec8412fe53e8ca0408
+lead_followers,3,1fcaf5ca90bde542303f8692c3ecc7a6
+lead_value_history,10,5540bdc9719242254140e6fda51e8977
+lead_companies,21,02bbe00e654ac50977a57cefcb0aef58
+companies,3,eaf44b2d480162420c17305614731afd
+services,5,6aa6a2d39f5ef7d15ada304fc1be193c
+company_services,8,4abfe7cfd5fb1505e150c9782d3cdc15
+pipeline_stages,5,4175e64da6f5c094fc686d70b4f57984
+pipeline_statuses,9,1582242c2ae1bf7881bfa88cca1c86bf
+projects,5,c77089b77539896f4ea7db3c638d3093
+project_stages,5,972572673ccd6065b55557f26c3257fd
+project_statuses,23,f287e037605fca107b675117ab43f6c3
+project_events,1,6cbc70355b6fcc00e94ddf6452c55b9a
+role_permissions,102,badc3813c0143158e0b863fbf8f105ca
+user_roles,10,d628e911177decb4e2207867ebffd4c1
+audit_log,132,d993c8e1bf0f9e44ce6736d8f2ea3c6c
+users (count only),10,
+won,lost,active,win_pct,terminal_days,dashboard_closed,eligible,missing_links,linked,retained
+5,2,18,20.0,5.56,6,5,0,5,0
+name,statuses
+Project Initiation,Project Initiated / Kick-off Pending / Kick-off Completed / Requirements Gathering
+Planning & Preparation,Scope Finalisation / Planning in Progress / Resource Allocation / Awaiting Approval / Ready for Execution
+Execution & Monitoring,Work in Progress / Awaiting Client Inputs / Awaiting External Dependency / On Hold / Execution Completed
+Review & Handover,Internal Review / Client Review / Revisions in Progress / Awaiting Client Sign-off / Handover Completed
+Project Closure,Closure Pending / Completed Successfully / Terminated / Cancelled
+defaults,initial_name
+1,Project Initiated
+at_default,bad_pairs,no_final,no_assignees,after_code_checkpoint
+4,0,3,1,1
+action,count
+backfilled,4
+closure_details_filled,1
+converted,1
+pipeline_initialized,4
+progress_update,1
+role,count
+admin,4
+manager,6
+role_name,grants
+manager,leads.create leads.delete leads.export leads.read pipeline.create pipeline.read pipeline.update projects.read projects.update
+member,leads.read reports.read
+lead_owner,leads.create leads.export leads.read leads.update reports.read
+deal_handler,leads.read leads.update
+indexname
+one_initial
+project_events_pkey
+project_events_project_id_revision_unique
+project_statuses_pkey
+project_statuses_stage_id_id_unique
+projects_lead_id_unique
+projects_pkey
+legacy_nonwon,both_flags
+1,0
+candidate_statuses,largest_single_status_impact
+7,2
+active_lead_stages
+4
+matching_progress
+1
+conname,pg_get_constraintdef
+projects_lead_id_leads_id_fk,FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE RESTRICT
+projects_lead_id_unique,UNIQUE (lead_id)
+projects_pkey,PRIMARY KEY (id)
+projects_stage_id_project_stages_id_fk,FOREIGN KEY (stage_id) REFERENCES project_stages(id)
+projects_stage_id_status_id_project_statuses_stage_id_id_fk,"FOREIGN KEY (stage_id, status_id) REFERENCES project_statuses(stage_id, id)"
+status_requires_stage,CHECK (((status_id IS NULL) OR (stage_id IS NOT NULL)))
+COMMIT
