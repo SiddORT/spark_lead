@@ -1,6 +1,6 @@
 import {type Tx, validId, validateLeadStep,syncLead,ProjectError} from "../lib/conversion";
 import { Router } from "express";
-import { v4 as uuidv4 } from "uuid";
+import { v4 as uuidv4, v5 as uuidv5 } from "uuid";
 import { db } from "@workspace/db";
 import {
   leadsTable,
@@ -280,7 +280,7 @@ function formatLead(lead: any) {
   };
 }
 
-router.get("/export/csv", requireAuth, requirePermission("leads", "export"), async (req: AuthRequest, res) => {
+router.get("/export/csv", requireAuth, requirePermission("leads", "read"), requirePermission("leads", "export"), async (req: AuthRequest, res) => {
   try {
     const leads = await db.select().from(leadsTable).where(leadScope(req.user!)).orderBy(desc(leadsTable.createdAt));
 
@@ -340,6 +340,7 @@ router.get("/export/csv", requireAuth, requirePermission("leads", "export"), asy
 
     const today = new Date().toISOString().split("T")[0];
     res.setHeader("Content-Type", "text/csv");
+    res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("Content-Disposition", `attachment; filename=leads-${today}.csv`);
     res.send(csvContent);
   } catch (err) {
@@ -419,6 +420,14 @@ router.get("/", requireAuth, requirePermission("leads", "read"), async (req: Aut
 
 router.post("/", requireAuth, requirePermission("leads", "create"), async (req: AuthRequest, res) => {
   try {
+    const key = req.get("Idempotency-Key");
+    if (key !== undefined && !validId(key)) {
+      res.status(400).json({ message: "Invalid submission identifier." });
+      return;
+    }
+    // One creation event per actor and submission. Its unique key is claimed
+    // inside the lead transaction so even concurrent retries roll back fully.
+    const eventId = key ? uuidv5(`lead-create:${key.toLowerCase()}`, req.user!.userId) : uuidv4();
     const { companyIds: rawCompanyIds, ...data } = req.body;
     const companyIds: string[] = [...new Set<string>((rawCompanyIds || []).filter(Boolean))];
     const leadId = uuidv4();
@@ -459,12 +468,15 @@ router.post("/", requireAuth, requirePermission("leads", "create"), async (req: 
       );
     }
 
-    await tx.insert(leadActivitiesTable).values({
-      id: uuidv4(),
+    const [created] = await tx.insert(leadActivitiesTable).values({
+      id: eventId,
       leadId,
       userId: req.user!.userId,
       action: "created",
-    });
+    }).onConflictDoNothing({ target: leadActivitiesTable.id }).returning({ id: leadActivitiesTable.id });
+    if (!created) {
+      throw new ProjectError("This draft was already saved. No duplicate was created. Check the Dashboard before making further changes.", 409);
+    }
 
     await syncLead(tx,leadId,req.user!.userId);
     });

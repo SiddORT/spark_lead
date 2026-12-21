@@ -1787,7 +1787,7 @@ export function LeadDetailSheet({
         )}
 
         {/* ── Tabs ── */}
-        <div className="sheet-tabs">
+        <div className="sheet-tabs" aria-label="Lead detail sections">
           {[
             { id: "details",   label: "Details",       icon: <FileText size={13} /> },
             { id: "notes",     label: notesCount > 0 ? `Notes & Follow-Up (${notesCount})` : "Notes & Follow-Up", icon: <MessageSquare size={13} /> },

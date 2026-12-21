@@ -106,7 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         queryClient.removeQueries({
           predicate: (q) => {
             const key = String(q.queryKey[0] ?? '');
-            return lostRead.some((r) => key.toLowerCase().includes(r));
+            return lostRead.some((r) => key.toLowerCase().includes(r === "reports" ? "analytics" : r));
           },
         });
       }
@@ -119,6 +119,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     tokenRef.current = t;
     setTokenState(t);
     if (t) {
+      localStorage.setItem(ACTIVITY_KEY, String(Date.now()));
       localStorage.setItem('slh_token', t);
     } else {
       localStorage.removeItem('slh_token');
@@ -207,6 +208,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // the same key, so activity in any tab keeps every tab alive.
   const recordActivity = useCallback(() => {
     const now = Date.now();
+    // Resume must not renew a session that expired while timers were suspended.
+    const last = Number(localStorage.getItem(ACTIVITY_KEY)) || lastWriteRef.current;
+    if (!refreshingRef.current && last && now - last >= IDLE_TIMEOUT) {
+      signOut('inactivity');
+      return;
+    }
+    // A pointer move or mousedown must not unmount the warning before
+    // its Stay / Logout buttons can receive their click.
+    if (showWarningRef.current || refreshingRef.current) return;
     if (now - lastWriteRef.current < ACTIVITY_THROTTLE_MS) return;
     lastWriteRef.current = now;
     try { localStorage.setItem(ACTIVITY_KEY, String(now)); } catch {}
@@ -214,7 +224,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try { activityChannel.current?.postMessage({ type: 'activity', ts: now }); } catch {}
     // If a warning is open and the user is interacting, dismiss it
     setShowWarning(prev => prev ? false : prev);
-  }, []);
+  }, [signOut]);
 
   // ── Activity listeners ─────────────────────────────────────────────────
   // We listen to a comprehensive set of events but cheaply (single throttled
@@ -223,9 +233,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!token) return;
 
-    // Seed the timestamp so a brand-new session doesn't immediately think it's idle
-    try { localStorage.setItem(ACTIVITY_KEY, String(Date.now())); } catch {}
-    lastWriteRef.current = Date.now();
+    // Reloading a tab must not reset the shared inactivity clock.
+    lastWriteRef.current = Number(localStorage.getItem(ACTIVITY_KEY)) || Date.now();
+    if (!localStorage.getItem(ACTIVITY_KEY)) {
+      localStorage.setItem(ACTIVITY_KEY, String(lastWriteRef.current));
+    }
 
     // Open a BroadcastChannel for cross-tab activity (storage events handle the rest)
     try { activityChannel.current = new BroadcastChannel('slh-activity'); } catch {
@@ -243,7 +255,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const EVENTS = [
       'mousedown', 'keydown', 'scroll', 'touchstart',
-      'touchmove', 'click', 'pointermove', 'wheel',
+      'touchmove', 'click', 'pointermove', 'wheel', 'input',
     ];
     EVENTS.forEach(e => window.addEventListener(e, recordActivity, { passive: true }));
     // Window focus also counts as activity (user returned to the tab)
@@ -334,6 +346,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // then raise the refresh guard so neither poll nor countdown can call
     // signOut('inactivity') while the network request is in flight.
     const nowStart = Date.now();
+    if (nowStart - (Number(localStorage.getItem(ACTIVITY_KEY)) || lastWriteRef.current) >= IDLE_TIMEOUT) {
+      signOut('inactivity');
+      return;
+    }
     try { localStorage.setItem(ACTIVITY_KEY, String(nowStart)); } catch {}
     lastWriteRef.current = nowStart;
     refreshingRef.current = true;
@@ -353,6 +369,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       const { token: newToken } = await res.json();
+      if (tokenRef.current !== currentToken || localStorage.getItem('slh_token') !== currentToken) return;
       setToken(newToken);
       // Final fresh stamp so the next poll considers us active.
       const now = Date.now();

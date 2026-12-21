@@ -180,12 +180,40 @@ content_type = "application/pdf"
 id = "FCxZgEQMQ9GTL4XUU9T-m"
 uri = "file://docs/sparklead-acceptance-ledger.csv"
 type = "table"
-title = "SparkLead test ledger"
-description = "Filterable results for PD-01 through PD-50, the access matrix and system checks."
+title = "Updated 137-case acceptance ledger"
+description = "All 137 case IDs retained, with updated statuses, root causes, changes, evidence and manual UAT gates."
 logical_id = "a13e8974-7efe-45c5-81a3-2d8a29fa92e2"
-content_hash = "sha256:86363445b30b495c4b9c5afa54acf441f4861db8ab6c0951dbad33a76a22f1a3"
-size = 40569
-mtime_ms = 1797687038920
-storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/a13e8974-7efe-45c5-81a3-2d8a29fa92e2/7cf7fc38-0119-4184-938e-549f1e16e973"
-storage_version_token = "1797687056014719"
+content_hash = "sha256:fd5c5e0badeea84e47b11dc9a7f372395d131973619d2d5594d8ca8781876574"
+size = 59441
+mtime_ms = 1797831067914
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/a13e8974-7efe-45c5-81a3-2d8a29fa92e2/fd3c6cac-e2e0-4108-9aa0-45f62b2b97c0"
+storage_version_token = "1797831578555520"
 content_type = "text/csv"
+
+[[outputs]]
+id = "YYNWyBUrtHWnh8HM_k6tV"
+uri = "file://docs/sparklead-final-stabilisation-acceptance.pdf"
+type = "pdf"
+title = "SparkLead final stabilisation report"
+description = "51-page consolidated report: the prior acceptance report plus the eight-page update with corrected roles, evidence, remaining gates and release recommendation."
+logical_id = "56015338-4344-4e04-9e3f-e54eb83dd007"
+content_hash = "sha256:a761a5197de4a47949757f004709645278c9ddd2971aefbad8ef9f03cc2a84ab"
+size = 597117
+mtime_ms = 1797831431149
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/56015338-4344-4e04-9e3f-e54eb83dd007/aee78464-f308-4956-9060-305360ca7838"
+storage_version_token = "1797831577260290"
+content_type = "application/pdf"
+
+[[outputs]]
+id = "AGgaNLWGZ-9tncfds3uRn"
+uri = "file://docs/sparklead-final-audit.md"
+type = "text"
+title = "SparkLead audit summary and UAT checklist"
+description = "Concise findings, retention options, data-integrity evidence and the remaining manual checks."
+logical_id = "f1ccbebf-9641-4135-8591-7af14f420c85"
+content_hash = "sha256:9e71cc1d14299ebf4a1de49a2001adf0e2981ce7ab5a02c4e8d77eb66958eadc"
+size = 9427
+mtime_ms = 1797831426139
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/f1ccbebf-9641-4135-8591-7af14f420c85/18374adc-2793-448d-904d-0df0bcb9dfc2"
+storage_version_token = "1797831579858717"
+content_type = "text/markdown"

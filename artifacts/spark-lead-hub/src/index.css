@@ -434,6 +434,26 @@ a:hover { opacity: 0.85; }
   }
 }
 
+/* Keep every Lead detail tab visible without hiding the horizontal scroll
+   affordance at the narrowest phone widths. */
+@media (max-width: 420px) {
+  .sheet-tabs {
+    flex-wrap: wrap;
+    overflow: visible;
+    padding: 0 8px;
+    gap: 0;
+  }
+  .sheet-tab {
+    flex: 1 1 45%;
+    justify-content: center;
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px 6px;
+    white-space: normal;
+    line-height: 1.2;
+  }
+}
+
 .sidebar-brand {
   display: flex;
   align-items: center;

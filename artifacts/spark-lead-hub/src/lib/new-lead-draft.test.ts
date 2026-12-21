@@ -24,7 +24,10 @@ test("lead drafts survive reload separately and never cross accounts", () => {
   });
   try {
     const defaults = { leadName: "", companyIds: [] };
-    saveLeadDraft("first", { leadName: "Page" }, true);
+    const requestId = crypto.randomUUID();
+    saveLeadDraft("first", { leadName: "Page" }, true, undefined, requestId);
+    assert.equal(readLeadDraft("first", defaults)?.requestId, requestId);
+    assert.equal(readLeadDraft("first", defaults)?.fields.requestId, undefined);
     saveLeadDraft(
       "first",
       { leadName: "Quick", companyIds: ["test"], extra: "not a field" },

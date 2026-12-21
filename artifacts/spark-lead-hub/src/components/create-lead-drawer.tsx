@@ -54,7 +54,7 @@ const fieldStyle: React.CSSProperties = {
 };
 
 const focusStyle: React.CSSProperties = {
-  borderColor: "var(--teal)",
+  border: "1px solid var(--teal)",
   boxShadow: "0 0 0 3px hsl(196 100% 46% / 0.12), 0 0 8px hsl(196 100% 46% / 0.1)",
 };
 
@@ -119,7 +119,6 @@ export function CreateLeadDrawer({ open, onClose: dismiss }: CreateLeadDrawerPro
   const { hasPermission, user } = useAuth();
   const { users: whitelistedUsers } = useUserMap();
   const canAddService = hasPermission('services','create') && hasPermission('services','update') && hasPermission('services','read') && hasPermission('companies','read');
-  const createLead = useCreateLead();
   const createService = useCreateService();
   const linkServiceCompanies = useLinkServiceCompanies();
   const services = useServiceOptions();
@@ -131,15 +130,15 @@ export function CreateLeadDrawer({ open, onClose: dismiss }: CreateLeadDrawerPro
   const [savingService, setSavingService] = useState(false);
   const [primaryHover, setPrimaryHover] = useState(false);
   const userId = user?.id ?? "";
-  const [formData, setFormData] = useState<any>(() => {
-    const defaults = resetForm();
-    return readLeadDraft(userId, defaults, drawerKey)?.fields ?? defaults;
-  });
+  const [initial] = useState(() => readLeadDraft(userId, resetForm(), drawerKey));
+  const [requestId] = useState(() => initial?.requestId ?? crypto.randomUUID());
+  const createLead = useCreateLead({ request: { headers: { "Idempotency-Key": requestId } } });
+  const [formData, setFormData] = useState<any>(() => initial?.fields ?? resetForm());
   const editing = useRef(false);
   const panelRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (editing.current) saveLeadDraft(userId, formData, false, drawerKey);
-  }, [formData, userId]);
+    if (editing.current) saveLeadDraft(userId, formData, false, drawerKey, requestId);
+  }, [formData, userId, requestId]);
   const onClose = () => {
     editing.current = false;
     clearLeadDraft(drawerKey);
@@ -203,7 +202,10 @@ export function CreateLeadDrawer({ open, onClose: dismiss }: CreateLeadDrawerPro
         queryClient.invalidateQueries({ queryKey: ["/api/leads"] });
         onClose();
       },
-      onError: (err: any) => toast.error(failureMessage(err, "create a lead")),
+      onError: (err: any) => {
+        if (err.status === 409) queryClient.invalidateQueries({ queryKey: ["/api/leads"] });
+        toast.error(failureMessage(err, "create a lead"));
+      },
     });
   };
 

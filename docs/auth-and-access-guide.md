@@ -160,13 +160,16 @@ The `AuthProvider` tracks user activity and auto-logs out idle sessions.
 | Setting | Value |
 |---|---|
 | Idle timeout | **15 minutes** of no activity |
-| Warning shown | **1 minute before** logout (at 14 min mark) |
-| Countdown | 60-second countdown displayed in a popup |
+| Warning shown | **2 minutes before** logout (at 13 min mark) |
+| Countdown | Up to 120 seconds displayed in a popup |
 | Countdown turns red | At ≤ 10 seconds remaining |
 
 ### Tracked events
-`mousemove`, `mousedown`, `keydown`, `scroll`, `touchstart`, `click`
-Also resets on `visibilitychange` (switching back to the tab).
+`mousedown`, `keydown`, `scroll`, `touchstart`, `touchmove`, `click`,
+`pointermove`, `wheel`, and `input`. Window focus counts as activity.
+Visibility changes trigger an immediate expiry check; returning to an expired
+session does not itself renew it. Tabs share the last-activity timestamp and
+broadcast activity.
 
 ### Warning popup behaviour
 - Blurred overlay appears with a countdown ring
@@ -176,7 +179,7 @@ Also resets on `visibilitychange` (switching back to the tab).
 
 ### Sign-out actions
 1. Token removed from `localStorage`
-2. `slh_logout` written to localStorage (triggers multi-tab sync)
+2. The `slh_token` local-storage removal synchronises sign-out across tabs.
 3. User redirected to `/auth`
 4. All idle timers cleared
 
@@ -189,7 +192,7 @@ Also resets on `visibilitychange` (switching back to the tab).
 | Role | Description | Default for |
 |---|---|---|
 | `admin` | Full access to everything. Bypasses all permission checks. | Initial super-admin seed |
-| `manager` | Broad access; can read reports, manage team | Direct invite (manager option) |
+| `manager` | Broad access; can read team and Leads; writes in Team administration are Admin-only | Direct invite (manager option) |
 | `deal_handler` | Sales team member; manages leads, limited to own scope | Access request approvals, default invite |
 | `member` | Read-only, basic access | Fallback if no role row exists |
 

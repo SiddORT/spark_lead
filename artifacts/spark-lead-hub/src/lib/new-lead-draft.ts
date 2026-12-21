@@ -27,12 +27,15 @@ export function readLeadDraft(userId: string, defaults: Record<string, unknown>,
         if (Array.isArray(value) && value.every(id => typeof id === 'string')) fields[name] = value;
       } else if (typeof value === 'string') fields[name] = value;
     }
-    return { fields, duplicate: saved.duplicate === true };
+    const requestId = typeof saved.requestId === "string" &&
+      /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(saved.requestId)
+      ? saved.requestId as string : undefined;
+    return { fields, duplicate: saved.duplicate === true, requestId };
   } catch { clearLeadDraft(key); }
 }
 
-export function saveLeadDraft(userId: string, fields: Record<string, unknown>, duplicate: boolean, key = pageKey) {
+export function saveLeadDraft(userId: string, fields: Record<string, unknown>, duplicate: boolean, key = pageKey, requestId?: string) {
   if (!userId) return;
-  try { sessionStorage.setItem(key, JSON.stringify({ userId, fields, duplicate })); }
+  try { sessionStorage.setItem(key, JSON.stringify({ userId, fields, duplicate, requestId })); }
   catch { clearLeadDraft(key); }
 }

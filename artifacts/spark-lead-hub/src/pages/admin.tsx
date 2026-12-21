@@ -132,8 +132,8 @@ export function Permissions() {
       }}>
         <Info size={15} style={{ color: "var(--teal)", flexShrink: 0, marginTop: 1 }} />
         <span>
-          Changes take effect <strong style={{ color: "var(--text-primary)" }}>instantly</strong> — permission toggles broadcast to all open sessions in real-time via live sync.
-          Protected routes, menus, buttons, and data queries update without refresh or re-login.
+          The server checks changes on the next request. Open sessions update when they sync.
+          Only admins can invite users or change Team accounts.
         </span>
       </div>
 
@@ -162,6 +162,9 @@ export function Permissions() {
                       <Switch checked disabled title="Admin always has full access" />
                     </td>
                     {roles.map(r => {
+                      if (resource === "team" && action !== "read") {
+                        return <td key={r} style={{ textAlign: "center" }}>Admin only</td>;
+                      }
                       const perm = rolePerms[r];
                       if (!perm) return <td key={r} style={{ textAlign: "center", color: "var(--text-muted)" }}>—</td>;
 

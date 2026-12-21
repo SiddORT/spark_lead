@@ -28,6 +28,42 @@ import {
 import { LeadTypeBadge } from "@/components/lead-type-badge";
 import { leadTypeSelectOptions } from "@/lib/lead-type-config";
 import { PermissionCheck, useAuth } from "@/components/auth-provider";
+import { Download } from "lucide-react";
+import { toast } from "sonner";
+import { failureMessage } from "@/lib/feedback";
+
+function LeadExport() {
+  const [busy, setBusy] = useState(false);
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
+
+  async function download() {
+    if (request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setBusy(true);
+    try {
+      const csv = await apiKeys.exportLeadsCsv({ signal: controller.signal });
+      if (controller.signal.aborted) return;
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      link.download = `leads-${new Date().toISOString().slice(0, 10)}.csv`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30_000);
+    } catch (error) {
+      if (!controller.signal.aborted) toast.error(failureMessage(error, "export leads"));
+    } finally {
+      request.current = null;
+      setBusy(false);
+    }
+  }
+  return (
+    <button type="button" className="btn btn-secondary btn-sm" onClick={download}
+      disabled={busy} title="Export all leads you can access, regardless of dashboard filters">
+      <Download size={15} /> {busy ? "Exporting…" : "Export all CSV"}
+    </button>
+  );
+}
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
@@ -543,7 +579,7 @@ export function Dashboard() {
   return (
     <div className="page">
       {/* Page header */}
-      <div className="page-header" style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
+      <div className="page-header" style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", justifyContent: "space-between" }}>
         <div>
           <h1 className="page-title" style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
             <LayoutDashboard size={28} style={{ color: "var(--teal)" }} />
@@ -551,7 +587,10 @@ export function Dashboard() {
           </h1>
           <p className="page-subtitle">Pipeline overview — filtered in real-time</p>
         </div>
-        <FollowUpBell leads={leads} resolveName={resolveName} onLeadClick={(id) => setSelectedLeadId(id)} />
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "var(--space-3)", marginLeft: "auto" }}>
+          {canReadLeads && hasPermission("leads", "export") && <LeadExport />}
+          <FollowUpBell leads={canReadLeads ? leads : []} resolveName={resolveName} onLeadClick={(id) => setSelectedLeadId(id)} />
+        </div>
       </div>
 
       {/* ── Permission revoked banner — renders instantly via live RBAC sync ── */}

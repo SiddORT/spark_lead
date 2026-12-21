@@ -57,7 +57,7 @@ const fieldStyle: React.CSSProperties = {
 };
 
 const focusStyle: React.CSSProperties = {
-  borderColor: "var(--teal)",
+  border: "1px solid var(--teal)",
   boxShadow: "0 0 0 3px hsl(196 100% 46% / 0.12), 0 0 8px hsl(196 100% 46% / 0.1)",
 };
 
@@ -99,7 +99,6 @@ export function NewLead() {
   const { hasPermission } = useAuth();
   const { users: whitelistedUsers } = useUserMap();
   const canAddService = hasPermission('services','create') && hasPermission('services','update') && hasPermission('services','read') && hasPermission('companies','read');
-  const createLead = useCreateLead();
   const createService = useCreateService();
   const linkServiceCompanies = useLinkServiceCompanies();
   const services = useServiceOptions();
@@ -174,14 +173,16 @@ export function NewLead() {
       pipelineStageId: "",
       pipelineStatusId: "",
     };
-    return readLeadDraft(userId, defaults) ?? { fields: defaults, duplicate: false };
+    return readLeadDraft(userId, defaults) ?? { fields: defaults, duplicate: false, requestId: undefined };
   });
+  const [requestId] = useState(() => initial.requestId ?? crypto.randomUUID());
+  const createLead = useCreateLead({ request: { headers: { "Idempotency-Key": requestId } } });
   const [isDuplicate, setIsDuplicate] = useState(initial.duplicate);
   const [formData, setFormData] = useState<any>(initial.fields);
   const editing = useRef(false);
   useEffect(() => {
-    if (editing.current) saveLeadDraft(userId, formData, isDuplicate);
-  }, [formData, isDuplicate, userId]);
+    if (editing.current) saveLeadDraft(userId, formData, isDuplicate, undefined, requestId);
+  }, [formData, isDuplicate, userId, requestId]);
 
   const discard = () => {
     editing.current = false;
@@ -237,7 +238,10 @@ export function NewLead() {
         toast.success("Lead created successfully");
         discard();
       },
-      onError: (err: any) => toast.error(failureMessage(err, "create a lead")),
+      onError: (err: any) => {
+        if (err.status === 409) queryClient.invalidateQueries({ queryKey: getGetLeadsQueryKey() });
+        toast.error(failureMessage(err, "create a lead"));
+      },
     });
   };
 
