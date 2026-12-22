@@ -39,6 +39,7 @@ import type {
   GetAccessRequestsParams,
   GetDeliveryReaders200Item,
   GetDeliveryReminders200Item,
+  GetLatestLeadNotesParams,
   GetLinkedProject200,
   GetProjectDocuments200Item,
   GetProjectHistoryParams,
@@ -2475,6 +2476,178 @@ export const useDeleteLead = <
 > => {
   return useMutation(getDeleteLeadMutationOptions(options));
 };
+
+/**
+ * @summary Stream content-free Follow Up invalidation signals
+ */
+export const getWatchFollowUpChangesUrl = () => {
+  return `/api/leads/follow-up-changes`;
+};
+
+export const watchFollowUpChanges = async (
+  options?: RequestInit,
+): Promise<string> => {
+  return customFetch<string>(getWatchFollowUpChangesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getWatchFollowUpChangesQueryKey = () => {
+  return [`/api/leads/follow-up-changes`] as const;
+};
+
+export const getWatchFollowUpChangesQueryOptions = <
+  TData = Awaited<ReturnType<typeof watchFollowUpChanges>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof watchFollowUpChanges>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getWatchFollowUpChangesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof watchFollowUpChanges>>
+  > = ({ signal }) => watchFollowUpChanges({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof watchFollowUpChanges>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type WatchFollowUpChangesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof watchFollowUpChanges>>
+>;
+export type WatchFollowUpChangesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Stream content-free Follow Up invalidation signals
+ */
+
+export function useWatchFollowUpChanges<
+  TData = Awaited<ReturnType<typeof watchFollowUpChanges>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof watchFollowUpChanges>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getWatchFollowUpChangesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Latest visible note per lead on one Follow Up page
+ */
+export const getGetLatestLeadNotesUrl = (params: GetLatestLeadNotesParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/leads/latest-notes?${stringifiedParams}`
+    : `/api/leads/latest-notes`;
+};
+
+export const getLatestLeadNotes = async (
+  params: GetLatestLeadNotesParams,
+  options?: RequestInit,
+): Promise<LeadNote[]> => {
+  return customFetch<LeadNote[]>(getGetLatestLeadNotesUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetLatestLeadNotesQueryKey = (
+  params?: GetLatestLeadNotesParams,
+) => {
+  return [`/api/leads/latest-notes`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetLatestLeadNotesQueryOptions = <
+  TData = Awaited<ReturnType<typeof getLatestLeadNotes>>,
+  TError = ErrorType<void>,
+>(
+  params: GetLatestLeadNotesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getLatestLeadNotes>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetLatestLeadNotesQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getLatestLeadNotes>>
+  > = ({ signal }) => getLatestLeadNotes(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getLatestLeadNotes>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetLatestLeadNotesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getLatestLeadNotes>>
+>;
+export type GetLatestLeadNotesQueryError = ErrorType<void>;
+
+/**
+ * @summary Latest visible note per lead on one Follow Up page
+ */
+
+export function useGetLatestLeadNotes<
+  TData = Awaited<ReturnType<typeof getLatestLeadNotes>>,
+  TError = ErrorType<void>,
+>(
+  params: GetLatestLeadNotesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getLatestLeadNotes>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetLatestLeadNotesQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Get lead notes

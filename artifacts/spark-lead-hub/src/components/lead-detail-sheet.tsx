@@ -209,8 +209,14 @@ function CompanyChipSelect({
 }
 
 // ─── Notes section ────────────────────────────────────
-function NotesSection({ leadId }: { leadId: string }) {
-  const { data: notes } = useGetLeadNotes(leadId);
+function NotesSection({ leadId, targetNoteId }: { leadId: string; targetNoteId?:string }) {
+  const history = useGetLeadNotes(leadId);
+  const targetRef = useRef<HTMLDivElement>(null);
+  const reached = useRef(false);
+  // Never flash a previously cached note while checking a targeted link.
+  const checkingTarget = !!targetNoteId && !reached.current && history.fetchStatus !== 'idle';
+  const notes = history.isError || checkingTarget ? undefined : history.data;
+  const [missing,setMissing]=useState(false);
   const queryClient    = useQueryClient();
   const { user, token } = useAuth();
   const [newNote, setNewNote]     = useState("");
@@ -253,9 +259,35 @@ function NotesSection({ leadId }: { leadId: string }) {
     );
   };
 
-  const allNotes = (notes || []).slice().sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-  );
+  // The API orders by creation time and UUID ascending, retaining sub-ms precision.
+  const allNotes = (notes || []).slice().reverse();
+  useEffect(()=>{
+    if (!targetNoteId || reached.current || history.isFetching || !notes) return;
+    if (noteSearch) { setNoteSearch(''); return; }
+    const item=targetRef.current;
+    if(!item){
+      reached.current=true;
+      setMissing(true);
+      void queryClient.invalidateQueries({queryKey:getGetLeadsQueryKey()});
+      return;
+    }
+    const body=item.closest<HTMLElement>('.sheet-body');
+    if(!body)return;
+    const frame=requestAnimationFrame(()=>{
+      const observer=new IntersectionObserver(entries=>{
+        if(!entries.some(entry=>entry.isIntersecting))return;
+        observer.disconnect();
+        reached.current=true;
+        item.focus({preventScroll:true});
+        item.classList.add('fu-target');
+      },{root:body});
+      body.scrollTop+=item.getBoundingClientRect().top-body.getBoundingClientRect().top-16;
+      observer.observe(item);
+      stop=()=>observer.disconnect();
+    });
+    let stop=()=>{};
+    return ()=>{cancelAnimationFrame(frame);stop()};
+  },[targetNoteId,notes,history.isFetching,noteSearch,queryClient]);
   const filteredNotes = noteSearch.trim()
     ? allNotes.filter((n) => n.content.toLowerCase().includes(noteSearch.toLowerCase()))
     : allNotes;
@@ -298,7 +330,9 @@ function NotesSection({ leadId }: { leadId: string }) {
 
       {/* Notes list */}
       <div className="notes-list">
-        {filteredNotes.length === 0 ? (
+        {missing && <p role="status">This note is no longer available. The list has been refreshed.</p>}
+        {history.isError ? <button className="btn btn-secondary" onClick={()=>void history.refetch()}>Unable to load notes · Retry</button> :
+          history.isPending || checkingTarget ? <p role="status">Loading notes…</p> : filteredNotes.length === 0 ? (
           <div className="empty-state" style={{ padding: "var(--sp-10) var(--sp-6)" }}>
             <div className="empty-state-icon"><MessageSquare size={20} /></div>
             <div className="empty-state-title">{noteSearch ? "No matching notes" : "No notes yet"}</div>
@@ -306,9 +340,9 @@ function NotesSection({ leadId }: { leadId: string }) {
           </div>
         ) : (
           filteredNotes.map((n) => (
-            <div key={n.id} className="note-item">
+            <div key={n.id} className="note-item" data-note-id={n.id} ref={targetNoteId===n.id?targetRef:undefined} tabIndex={targetNoteId===n.id?-1:undefined}>
               <div className="note-header">
-                <NoteAuthor name={n.authorName} stamp={format(new Date(n.createdAt), "MMM d, h:mm a")}/>
+                <NoteAuthor name={n.authorName} stamp={targetNoteId ? new Date(n.createdAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})+' IST' : format(new Date(n.createdAt), "MMM d, h:mm a")}/>
                 <div style={{ display: "flex", alignItems: "center", gap: "var(--sp-2)" }}>
                   {(n as any).followUpDate && (
                     <span style={{
@@ -1298,17 +1332,19 @@ function TimelineTab({ leadId, canSeeFiles }: { leadId: string; canSeeFiles: boo
 
 // ─── Main sheet component ─────────────────────────────
 export function LeadDetailSheet({
+  targetNoteId,
   leadId,
   open,
   onOpenChange,
 }: {
   leadId: string | null;
+  targetNoteId?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const { token, hasPermission, user } = useAuth();
-  const { data: lead }                 = useGetLead(leadId || "", { query: { queryKey: apiKeys.getGetLeadQueryKey(leadId || ""), enabled: !!leadId } });
-  const { data: notesData }            = useGetLeadNotes(leadId || "", { query: { queryKey: apiKeys.getGetLeadNotesQueryKey(leadId || ""), enabled: !!leadId } });
+  const { data: lead, isError: leadFailed, refetch: retryLead } = useGetLead(leadId || "", { query: { queryKey: apiKeys.getGetLeadQueryKey(leadId || ""), enabled: !!leadId } });
+  const { data: notesData } = useGetLeadNotes(leadId || "", { query: { queryKey: apiKeys.getGetLeadNotesQueryKey(leadId || ""), enabled: !!leadId, ...(targetNoteId ? {staleTime:0,refetchOnMount:"always" as const} : {}) } });
   const {can,request}=useDelivery();
   const [,openRoute]=useLocation();
   const link=useQuery<{id:string|null}>({queryKey:['/api/projects/linked',leadId,lead?.pipelineStatusId,lead?.outcome],queryFn:()=>request('linked/'+leadId),enabled:open&&!!leadId&&!!lead&&can('read')});
@@ -1360,10 +1396,10 @@ export function LeadDetailSheet({
     if (bodyRef.current) bodyRef.current.scrollTop = 0;
     if (!open) return;
     const target = new URLSearchParams(window.location.search);
-    const tab = target.get("lead") === leadId ? target.get("tab") : null;
+    const tab = targetNoteId ? "notes" : target.get("lead") === leadId ? target.get("tab") : null;
     setActiveTab(tab === "details" || tab === "timeline" || tab === "documents" ? tab : "notes");
     setConfirmingDelete(false);
-  }, [leadId, open]);
+  }, [leadId, open, targetNoteId]);
 
   // ── Local pipeline state — sync on lead change ──
   const [localStageId,    setLocalStageId]    = useState<string | null>(null);
@@ -1740,7 +1776,7 @@ export function LeadDetailSheet({
           onWheel={(e) => e.stopPropagation()}
           onTouchMove={(e) => e.stopPropagation()}
         >
-          {!lead ? (
+          {leadFailed ? <button className="btn btn-secondary" onClick={()=>void retryLead()}>Lead unavailable · Retry</button> : !lead ? (
             <div style={{ padding: "var(--sp-8)", textAlign: "center", color: "var(--text-muted)" }}>
               Loading…
             </div>
@@ -1776,7 +1812,7 @@ export function LeadDetailSheet({
               token={token ?? ""}
             />
           ) : (
-            <NotesSection key={lead.id} leadId={lead.id} />
+            <NotesSection key={lead.id} leadId={lead.id} targetNoteId={targetNoteId} />
           )}
         </div>
       </div>

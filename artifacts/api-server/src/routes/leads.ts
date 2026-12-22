@@ -1,3 +1,5 @@
+import {GetLatestLeadNotesQueryParams, GetLatestLeadNotesResponse} from '@workspace/api-zod';
+import {notifyFollowUp,watchFollowUp} from '../lib/follow-up-signals';
 import {type Tx, validId, validateLeadStep,syncLead,ProjectError} from "../lib/conversion";
 import { Router } from "express";
 import { v4 as uuidv4, v5 as uuidv5 } from "uuid";
@@ -279,6 +281,36 @@ function formatLead(lead: any) {
     updatedAt: lead.updatedAt?.toISOString?.() || lead.updatedAt,
   };
 }
+
+router.get('/follow-up-changes', requireAuth, requirePermission('leads','read'), (_req,res)=>watchFollowUp(res));
+
+router.get('/latest-notes', requireAuth, requirePermission('leads','read'), async(req:AuthRequest,res)=>{
+  const params=GetLatestLeadNotesQueryParams.safeParse(req.query);
+  const ids=params.success ? params.data.ids.split(',') : [];
+  if(!ids.length || ids.length>100 || !ids.every(validId)){
+    res.status(400).json({message:'Expected one to 100 lead IDs'});
+    return;
+  }
+  const rows=await db.selectDistinctOn([leadNotesTable.leadId],{
+    id:leadNotesTable.id,leadId:leadNotesTable.leadId,userId:leadNotesTable.userId,
+    content:leadNotesTable.content,createdAt:leadNotesTable.createdAt,
+    followUpDate:leadNotesTable.followUpDate,authorName:usersTable.displayName,
+  }).from(leadNotesTable)
+    .innerJoin(leadsTable,eq(leadsTable.id,leadNotesTable.leadId))
+    .leftJoin(usersTable,eq(usersTable.id,leadNotesTable.userId))
+    .where(and(inArray(leadsTable.id,ids),leadScope(req.user!)))
+    .orderBy(leadNotesTable.leadId,desc(leadNotesTable.createdAt),desc(leadNotesTable.id));
+  res.set('Cache-Control','private, no-store').json(GetLatestLeadNotesResponse.parse(rows.map(row=>({
+    ...row,createdAt:row.createdAt.toISOString(),authorName:row.authorName||'Unknown',
+  }))));
+});
+
+router.use((req,res,next)=>{
+  if(['PATCH','POST','DELETE'].includes(req.method) && /^\/(?:[^/]+(?:\/notes(?:\/[^/]+)?)?)?\/?$/.test(req.path)){
+    res.once('finish',()=>{if(res.statusCode<300)notifyFollowUp()});
+  }
+  next();
+});
 
 router.get("/export/csv", requireAuth, requirePermission("leads", "read"), requirePermission("leads", "export"), async (req: AuthRequest, res) => {
   try {
@@ -736,27 +768,14 @@ router.delete("/:id", requirePermission("leads", "delete"), async (req: AuthRequ
 router.get("/:id/notes", requirePermission("leads", "read"), async (req: AuthRequest, res) => {
   try {
     const notes = await db
-      .select()
+      .select({note:leadNotesTable,authorName:usersTable.displayName})
       .from(leadNotesTable)
+      .leftJoin(usersTable,eq(leadNotesTable.userId,usersTable.id))
       .where(eq(leadNotesTable.leadId, req.params.id))
-      .orderBy(leadNotesTable.createdAt);
-
-    const result = await Promise.all(
-      notes.map(async (note) => {
-        const author = await db.select().from(usersTable).where(eq(usersTable.id, note.userId)).limit(1);
-        return {
-          id: note.id,
-          leadId: note.leadId,
-          userId: note.userId,
-          content: note.content,
-          stageContext: note.stageContext,
-          followUpDate: note.followUpDate || null,
-          createdAt: note.createdAt.toISOString(),
-          authorName: author[0]?.displayName || "Unknown",
-        };
-      })
-    );
-
+      .orderBy(leadNotesTable.createdAt,leadNotesTable.id);
+    const result=notes.map(({note,authorName})=>({
+      ...note,createdAt:note.createdAt.toISOString(),authorName:authorName||'Unknown',
+    }));
     res.json(result);
   } catch (err) {
     req.log.error({ err }, "Get notes error");

@@ -889,6 +889,13 @@ export const GetAccessRequestsStatus = {
   rejected: "rejected",
 } as const;
 
+export type GetLatestLeadNotesParams = {
+  /**
+   * @maxLength 3699
+   */
+  ids: string;
+};
+
 export type FollowLead201 = {
   success?: boolean;
   alreadyFollowing?: boolean;

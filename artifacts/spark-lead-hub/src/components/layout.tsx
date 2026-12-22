@@ -1,3 +1,4 @@
+import { useProjectDay } from "./projects/deadlines";
 import { calendarDate } from "@/lib/utils";
 import * as apiKeys from "@workspace/api-client-react";
 import { useState, useEffect, useRef } from "react";
@@ -78,11 +79,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const { data: allCompanies = [] } = useGetCompanies({ query: { queryKey: apiKeys.getGetCompaniesQueryKey(), enabled: enabled && hasPermission("companies","read"), staleTime: 60_000 } });
   const { data: allServices = [] }  = useGetServices({ query: { queryKey: apiKeys.getGetServicesQueryKey(), enabled: enabled && hasPermission("services","read"), staleTime: 60_000 } });
 
+  const followUpDay = useProjectDay();
   const followUpCount = (allLeads as any[]).filter((l: any) => {
     if (!l.activeFollowUpDate || l.statusIsWon || l.statusIsLost) return false;
     const d = calendarDate(l.activeFollowUpDate);
-    const today = new Date();
-    today.setHours(23, 59, 59, 999);
+    const today = calendarDate(followUpDay);
     return d <= today;
   }).length;
 
@@ -401,6 +402,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             </button>
             <BrandLogo />
           </div>
+          {location === "/follow-up" && canCreate && <button className="btn btn-ghost btn-icon" style={{marginLeft:'auto',color:'var(--teal)'}} onClick={()=>setFabOpen(true)} aria-label="Create Lead"><PlusCircle size={22}/></button>}
           <div className="avatar" style={{ width: 28, height: 28, fontSize: 11 }}>
             {user?.displayName?.[0] ?? "?"}
           </div>

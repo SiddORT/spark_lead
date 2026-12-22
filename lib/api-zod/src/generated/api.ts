@@ -905,6 +905,29 @@ export const DeleteLeadResponse = zod.object({
 });
 
 /**
+ * @summary Latest visible note per lead on one Follow Up page
+ */
+export const getLatestLeadNotesQueryIdsMax = 3699;
+
+export const GetLatestLeadNotesQueryParams = zod.object({
+  ids: zod.coerce.string().max(getLatestLeadNotesQueryIdsMax),
+});
+
+export const GetLatestLeadNotesResponseItem = zod.object({
+  id: zod.string(),
+  leadId: zod.string(),
+  userId: zod.string(),
+  content: zod.string(),
+  stageContext: zod.string().nullish(),
+  followUpDate: zod.string().nullish(),
+  createdAt: zod.string(),
+  authorName: zod.string(),
+});
+export const GetLatestLeadNotesResponse = zod.array(
+  GetLatestLeadNotesResponseItem,
+);
+
+/**
  * @summary Get lead notes
  */
 export const GetLeadNotesParams = zod.object({

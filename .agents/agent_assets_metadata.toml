@@ -245,3 +245,17 @@ mtime_ms = 1797930755193
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/f3274c96-001a-4de7-ae7e-b83b2354fdbf/4abb82e1-7bdd-486c-8bb4-56a2d73aecae"
 storage_version_token = "1797930783326172"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "CIUeM054zlDpdZZXrBMjz"
+uri = "file://generated-artifacts/SparkLead-Follow-Up.zip"
+type = "unspecified"
+title = "SparkLead Follow Up — screenshots and verification"
+description = "17 screenshots, including before and after, hover, highlighted note, mobile and both themes. Includes the updated acceptance ledger, timing results and integrity comparison."
+logical_id = "e1135722-999c-46de-be50-35d23cd86fd3"
+content_hash = "sha256:025e5d7792577391be5c751253ae54648f0206eff525d69b89044b7307608c6f"
+size = 1348941
+mtime_ms = 1797934666646
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/e1135722-999c-46de-be50-35d23cd86fd3/43e8a4c8-8750-46ae-9d36-74adf0322c62"
+storage_version_token = "1797934677619993"
+content_type = "application/octet-stream"
