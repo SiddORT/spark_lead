@@ -4,5 +4,6 @@
 - [Slides artifact setup quirks](slides-artifact-setup.md) — fresh scaffolds may need missing catalog entries added to pnpm-workspace.yaml; workflows are named `artifacts/<slug>: web`.
 - [Project conversion policy](project-conversion.md) — confirmed status precedence, one-time closure field filling and project visibility defaults.
 - [React refresh and authentication](auth-refresh.md) — mismatched module timestamps can explain a missing-provider error even with the correct component tree.
+- [Background-tab verification](background-tabs.md) — confirm actual page visibility before attributing idle warning delays to browser throttling.
 - [Directory queries](directory-queries.md) — check single-table Drizzle subqueries against actual role data, not only the joined query.
 - [Reporting and access decisions](approval-boundaries.md) — current-state metrics and record-policy changes require separate approvals.
