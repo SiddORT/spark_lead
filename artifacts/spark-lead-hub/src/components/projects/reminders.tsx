@@ -3,6 +3,8 @@ import { ExpandableText } from "../expandable-text";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Project, ProjectProgress } from "@workspace/api-client-react";
+import { CalendarClock, X } from "lucide-react";
+import { UpdateChoice } from "./update-choice";
 import { People } from "./details";
 import { useDelivery, type Person } from "./data";
 import { toast } from "sonner";
@@ -12,6 +14,7 @@ export function Schedule({
   value,
   set,
   rescheduling = false,
+  busy,
   invalid,
   setInvalid,
 }: {
@@ -19,6 +22,7 @@ export function Schedule({
   value: ProjectProgress;
   set: (v: ProjectProgress) => void;
   rescheduling?: boolean;
+  busy?: boolean;
   invalid: boolean;
   setInvalid: (v: boolean) => void;
 }) {
@@ -38,35 +42,92 @@ export function Schedule({
     queryFn: () => request(p.id + "/recipients"),
     enabled: !!value.followDate,
   });
+  const dateField = (
+    <>
+      <input
+        aria-label="Next follow-up (IST)"
+        className="field-input"
+        type="date"
+        min={today}
+        required={rescheduling}
+        aria-invalid={!!issue}
+        onInput={(e) => setInvalid(e.currentTarget.validity.badInput)}
+        value={value.followDate || ""}
+        onChange={(e) =>
+          change({
+            followDate: e.target.value || undefined,
+            ...(!rescheduling && !e.target.value && !e.target.validity.badInput
+              ? { assignedTo: undefined, followTime: undefined }
+              : {}),
+          })
+        }
+      />
+      {issue && (
+        <span className="pj-urgency" data-late="true" role="alert">
+          {issue}
+        </span>
+      )}
+    </>
+  );
+  if (!rescheduling) {
+    const clear = () => {
+      setInvalid(false);
+      change({
+        followDate: undefined,
+        assignedTo: undefined,
+        followTime: undefined,
+      });
+    };
+    return (
+      <>
+        <div className="pj-date-row">
+          <CalendarClock size={14} aria-hidden />
+          {dateField}
+          {(value.followDate || invalid) && (
+            <button
+              type="button"
+              className="pj-link"
+              aria-label="Clear follow-up date"
+              title="Clear follow-up date"
+              onClick={clear}
+            >
+              <X size={15} />
+            </button>
+          )}
+          {value.followDate && !issue && (
+            <small>
+              {new Date(value.followDate).toLocaleDateString("en-GB", {
+                weekday: "long",
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+                timeZone: "UTC",
+              })}
+            </small>
+          )}
+        </div>
+        {value.followDate &&
+          (q.isError ? (
+            <span role="alert">Unable to load recipients</span>
+          ) : (
+            <UpdateChoice
+              label="Follow-up assigned to"
+              value={value.assignedTo}
+              options={q.data || []}
+              disabled={busy || q.isLoading}
+              placeholder={q.isLoading ? "Loading…" : "Assign to… *"}
+              change={(assignedTo) => change({ assignedTo })}
+            />
+          ))}
+      </>
+    );
+  }
   return (
     <>
       <div className="pj-grid">
         <label>
-          Next follow-up {rescheduling ? "*" : "(optional)"} · IST
-          <input
-            className="field-input"
-            type="date"
-            min={today}
-            required={rescheduling}
-            aria-invalid={!!issue}
-            onInput={(e) => setInvalid(e.currentTarget.validity.badInput)}
-            value={value.followDate || ""}
-            onChange={(e) =>
-              change({
-                followDate: e.target.value,
-                ...(!rescheduling &&
-                !e.target.value &&
-                !e.target.validity.badInput
-                  ? { assignedTo: undefined, followTime: undefined }
-                  : {}),
-              })
-            }
-          />
-          {issue && (
-            <span className="pj-urgency" data-late="true" role="alert">
-              {issue}
-            </span>
-          )}
+          Next follow-up * · IST
+          {dateField}
         </label>
         <label>
           Time (optional)
@@ -144,6 +205,7 @@ export function Reminders({
         )}
       {p.reminders
         ?.filter((r) => r.state === "Active")
+        .reverse()
         .map((r) => (
           <fieldset
             disabled={busy}

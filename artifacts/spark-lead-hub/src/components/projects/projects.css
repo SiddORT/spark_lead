@@ -971,3 +971,154 @@ body:has(.pj-panel) [data-radix-portal] {
 }
 .pj-urgency[data-late="true"] { color: #ff9090 !important; }
 [data-theme="light"] .pj-urgency[data-late="true"] { color: #ac3030 !important; }
+
+/* Project Update uses the same note surface and footer as Lead Notes. */
+.pj-panel .pj-composer {
+  min-inline-size: 0;
+  gap: 12px;
+}
+.pj-composer .pj-caption {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.pj-composer .pj-grid {
+  gap: 10px;
+}
+.pj-composer button.pj-choice {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  min-height: 36px;
+  height: auto;
+  padding: 7px 10px;
+  text-align: left;
+  width: 100%;
+  min-width: 0;
+}
+.pj-choice span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.pj-choice svg {
+  flex: none;
+}
+.pj-choice-menu[data-state] {
+  z-index: 10003;
+  padding: 0;
+  max-height: min(274px, var(--radix-popover-content-available-height));
+  width: min(
+    max(220px, var(--radix-popover-trigger-width)),
+    var(--radix-popover-content-available-width)
+  );
+  background: var(--bg-overlay);
+  border-color: var(--border-default);
+}
+.pj-choice-menu [cmdk-root] {
+  background: var(--bg-overlay);
+  color: var(--text-primary);
+  max-height: inherit;
+}
+.pj-choice-menu [cmdk-list] {
+  overscroll-behavior: contain;
+  min-height: 0;
+}
+.pj-choice-menu [cmdk-item] {
+  padding: 9px 12px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.pj-choice-menu [cmdk-item][data-selected="true"] {
+  background: var(--teal-dim);
+  color: var(--text-primary);
+}
+.pj-composer .notes-textarea {
+  field-sizing: content;
+  min-height: 76px;
+  max-height: min(240px, 35dvh);
+  overflow-y: auto;
+  line-height: 1.5;
+  padding: 12px !important;
+}
+.pj-composer .notes-input-footer,
+.pj-date-row {
+  display: flex;
+  align-items: center;
+  flex-flow: row wrap;
+  justify-content: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+.pj-composer .notes-input-footer {
+  padding: 8px 10px;
+  flex-direction: row !important;
+  align-items: center !important;
+}
+.pj-date-row {
+  color: var(--text-secondary);
+  flex: 1 1 100%;
+}
+.pj-date-row input.field-input {
+  width: 142px;
+  min-width: 0;
+  height: 32px;
+  font-size: 13px;
+  padding: 3px 6px;
+}
+.pj-date-row .pj-link {
+  width: 32px;
+  padding: 0;
+}
+.pj-date-row [role="alert"] {
+  order: 2;
+  flex-basis: 100%;
+  font-size: 12px;
+}
+.pj-composer .notes-input-footer .pj-choice {
+  flex: 1 1 116px;
+  max-width: 52%;
+  font-size: 12px;
+  min-height: 32px;
+  padding: 5px 8px;
+}
+.pj-composer .notes-input-footer .btn {
+  margin-left: auto;
+  min-height: 32px;
+  max-width: 100%;
+  white-space: normal;
+}
+.pj-composer button:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 1px;
+}
+@media (max-width: 540px) {
+  .pj-panel .pj-composer .pj-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pj-composer
+    .notes-input-footer
+    :is(button.pj-choice, .btn, .pj-link, input.field-input),
+  .pj-composer .pj-grid button.pj-choice,
+  .pj-choice-menu [cmdk-item] {
+    min-height: 42px;
+  }
+  .pj-composer .notes-input-footer .pj-choice {
+    max-width: 100%;
+  }
+  .pj-date-row small {
+    flex-basis: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pj-choice-menu[data-state],
+  .pj-composer * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

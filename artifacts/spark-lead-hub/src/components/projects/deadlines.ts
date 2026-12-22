@@ -5,6 +5,7 @@ import {
   nextDay,
   urgency,
 } from "../../../../../lib/api-zod/src/project-calendar";
+export const suggestedFollowDate = (today: string) => nextDay(nextDay(today));
 export {
   urgency,
   scheduleError,

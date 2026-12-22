@@ -1367,7 +1367,7 @@ export function LeadDetailSheet({
   const { users } = useUserMap();
   const queryClient                    = useQueryClient();
   const { data: pipelineStages = [] }  = usePipelineStages();
-  const [activeTab, setActiveTab]      = useState<"details" | "notes" | "timeline" | "documents">("details");
+  const [activeTab, setActiveTab]      = useState<"details" | "notes" | "timeline" | "documents">("notes");
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const canDelete = hasPermission("leads", "delete");
   useEffect(() => {
@@ -1405,9 +1405,12 @@ export function LeadDetailSheet({
   // ── Reset scroll to top whenever a new lead is loaded ──
   useEffect(() => {
     if (bodyRef.current) bodyRef.current.scrollTop = 0;
-    setActiveTab("details");
+    if (!open) return;
+    const target = new URLSearchParams(window.location.search);
+    const tab = target.get("lead") === leadId ? target.get("tab") : null;
+    setActiveTab(tab === "details" || tab === "timeline" || tab === "documents" ? tab : "notes");
     setConfirmingDelete(false);
-  }, [leadId]);
+  }, [leadId, open]);
 
   // ── Local pipeline state — sync on lead change ──
   const [localStageId,    setLocalStageId]    = useState<string | null>(null);
@@ -1849,7 +1852,7 @@ export function LeadDetailSheet({
               token={token ?? ""}
             />
           ) : (
-            <NotesSection leadId={lead.id} />
+            <NotesSection key={lead.id} leadId={lead.id} />
           )}
         </div>
       </div>

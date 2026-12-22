@@ -1,8 +1,9 @@
 import { failureMessage } from "@/lib/feedback";
 import { ExpandableText } from "../expandable-text";
 import { Files, TimelineFile } from "./files";
-import { Folder } from "lucide-react";
-import { useProjectDay, scheduleError } from "./deadlines";
+import { UpdateChoice } from "./update-choice";
+import { Folder, Send } from "lucide-react";
+import { useProjectDay, scheduleError, suggestedFollowDate } from "./deadlines";
 import { Schedule, Reminders } from "./reminders";
 import { useState, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -190,14 +191,18 @@ export function ProjectPanel({
   const p = isError ? undefined : cached;
   const { hasPermission } = useAuth();
   const dateReminder = reminderId === "plannedStart" || reminderId === "target";
-  const [tab, set] = useState(
-    dateReminder
+  const [tab, set] = useState(() => {
+    if (reminderId) return dateReminder ? 0 : 1;
+    const target = new URLSearchParams(window.location.search);
+    const tab = target.get("project") === id ? target.get("tab") : null;
+    return tab === "details"
       ? 0
-      : reminderId ||
-          new URLSearchParams(window.location.search).get("tab") === "update"
-        ? 1
-        : 0,
-  );
+      : tab === "timeline"
+        ? 2
+        : tab === "documents"
+          ? 3
+          : 1;
+  });
   const [draft, setDraft] = useState<Draft | null>(null);
   const source = useRef<HTMLButtonElement>(null);
   const returning = useRef(false);
@@ -440,6 +445,8 @@ function Update({
   const { hasPermission } = useAuth(),
     cache = useQueryClient(),
     save = useSubmitProgress();
+  const today = useProjectDay();
+  const maySchedule = hasPermission("projects", "manage_followups");
   const fresh = () => ({
     stageId: p.stageId,
     statusId: p.statusId,
@@ -453,8 +460,12 @@ function Update({
     revision: p.revision,
     note: "",
     requestId: "",
+    followDate:
+      maySchedule && !isTerminal(p.delivery?.lifecycle)
+        ? suggestedFollowDate(today)
+        : undefined,
   };
-  const today = useProjectDay();
+  const submitting = useRef(false);
   const [invalidDate, setInvalidDate] = useState(false);
   const [error, fail] = useState("");
   useEffect(() => {
@@ -462,19 +473,29 @@ function Update({
   }, [d.requestId]);
   const stale = d.revision !== p.revision;
   function submit() {
+    if (submitting.current || stale) return;
+    if (scheduling && d.followDate) {
+      const issue = scheduleError(d.followDate);
+      if (issue) return fail(issue);
+    }
+    submitting.current = true;
     save.mutate(
       {
         id: p.id,
-        data: needed
-          ? {
-              ...d,
-              followDate: undefined,
-              followTime: undefined,
-              assignedTo: undefined,
-            }
-          : d,
+        data:
+          !scheduling || !d.followDate
+            ? {
+                ...d,
+                followDate: undefined,
+                followTime: undefined,
+                assignedTo: undefined,
+              }
+            : d,
       },
       {
+        onSettled: () => {
+          submitting.current = false;
+        },
         onSuccess: (next) => {
           cache.setQueryData(getGetProjectQueryKey(p.id), next);
           cache.invalidateQueries({ queryKey: getGetProjectsQueryKey() });
@@ -482,6 +503,7 @@ function Update({
             queryKey: getGetProjectHistoryQueryKey(p.id),
           });
           cache.invalidateQueries({ queryKey: ["/api/projects/reminders"] });
+          setInvalidDate(false);
           set(null);
           fail("");
           toast.success("Project updated");
@@ -505,6 +527,9 @@ function Update({
       }) as Record<string, string>
     )[state];
   const needed = lifecycleAction(next);
+  const scheduling = maySchedule && !needed;
+  const changed =
+    d.stageId !== p.stageId || d.statusId !== p.statusId || !!d.note.trim();
   const stages = steps.filter((s) => !s.stageId),
     statuses = steps.filter((s) => s.stageId && s.stageId === d.stageId);
   return (
@@ -525,66 +550,59 @@ function Update({
         </section>
       )}
       {(can("update") || can("manage_followups")) && (!locked || d.reopen) && (
-        <fieldset className="pj-box pj-stack" disabled={save.isPending}>
-          <div className="pj-grid">
-            {[stages, statuses].map((options, i) => {
-              const id = i ? d.statusId : d.stageId;
-              return (
-                <label key={i}>
-                  {i ? "Project Status" : "Project Stage"}
-                  <div className="pj-row">
-                    <i
-                      style={{
-                        background: options.find((t) => t.id === id)?.color,
-                      }}
-                    />
-                    <select
-                      value={id ?? ""}
-                      disabled={!can("update") || !options.length}
-                      onChange={(e) =>
+        <fieldset className="pj-stack pj-composer" disabled={save.isPending}>
+          {can("update") && (
+            <div className="pj-grid">
+              {[stages, statuses].map((options, i) => {
+                const label = i ? "Project Status" : "Project Stage";
+                return (
+                  <div key={label}>
+                    <span className="pj-caption">{label}</span>
+                    <UpdateChoice
+                      label={label}
+                      value={i ? d.statusId : d.stageId}
+                      disabled={save.isPending || !options.length}
+                      options={[
+                        {
+                          id: "",
+                          name: "Unassigned",
+                          disabled: !i && !!p.stageId,
+                        },
+                        ...options
+                          .filter((t) => {
+                            const action = lifecycleAction(
+                              t.lifecycle || "Ongoing",
+                            );
+                            return (
+                              !i ||
+                              !action ||
+                              can(action) ||
+                              t.id === p.statusId
+                            );
+                          })
+                          .map((t) => ({
+                            ...t,
+                            disabled:
+                              !!d.reopen && !!i && t.lifecycle !== "Ongoing",
+                          })),
+                      ]}
+                      change={(id) =>
                         set({
                           ...d,
                           reason: d.reopen ? d.reason : undefined,
                           completion: undefined,
                           requestId: crypto.randomUUID(),
                           ...(i
-                            ? { statusId: e.target.value || null }
-                            : {
-                                stageId: e.target.value || null,
-                                statusId: null,
-                              }),
+                            ? { statusId: id || null }
+                            : { stageId: id || null, statusId: null }),
                         })
                       }
-                    >
-                      <option value="" disabled={!i && !!p.stageId}>
-                        Unassigned
-                      </option>
-                      {options
-                        .filter((t) => {
-                          const action = lifecycleAction(
-                            t.lifecycle || "Ongoing",
-                          );
-                          return (
-                            !i || !action || can(action) || t.id === p.statusId
-                          );
-                        })
-                        .map((t) => (
-                          <option
-                            disabled={
-                              !!d.reopen && i === 1 && t.lifecycle !== "Ongoing"
-                            }
-                            key={t.id}
-                            value={t.id}
-                          >
-                            {t.name}
-                          </option>
-                        ))}
-                    </select>
+                    />
                   </div>
-                </label>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
           {needed && (
             <p role="status">
               Closing this project will cancel all{" "}
@@ -634,70 +652,82 @@ function Update({
               Cancel reopening
             </button>
           )}
-          {!needed && can("manage_followups") && (
-            <Schedule
-              p={p}
-              value={d}
-              set={set}
-              invalid={invalidDate}
-              setInvalid={setInvalidDate}
-            />
-          )}
-          <textarea
-            disabled={!can("update")}
-            className="field-input"
-            maxLength={20000}
-            aria-label="Project update note"
-            placeholder="Add a progress note (optional)…"
-            value={d.note}
-            onChange={(e) =>
-              set({
-                ...d,
-                requestId: crypto.randomUUID(),
-                note: e.target.value,
-              })
-            }
-          />
+          <div className="notes-input-wrap">
+            {can("update") && (
+              <textarea
+                className="notes-textarea"
+                rows={3}
+                maxLength={20000}
+                aria-label="Project update note"
+                placeholder="Type a project update..."
+                value={d.note}
+                onChange={(e) =>
+                  set({
+                    ...d,
+                    requestId: crypto.randomUUID(),
+                    note: e.target.value,
+                  })
+                }
+              />
+            )}
+            <div className="notes-input-footer">
+              {scheduling && (
+                <Schedule
+                  p={p}
+                  value={d}
+                  set={set}
+                  invalid={invalidDate}
+                  setInvalid={setInvalidDate}
+                  busy={save.isPending}
+                />
+              )}
+              <button
+                className="btn btn-primary btn-sm"
+                disabled={
+                  stale ||
+                  save.isPending ||
+                  (!can("update") && changed) ||
+                  (scheduling &&
+                    (invalidDate ||
+                      !!(
+                        d.followDate &&
+                        (scheduleError(d.followDate, today) || !d.assignedTo)
+                      ))) ||
+                  !!(needed && !can(needed)) ||
+                  (!changed && !(scheduling && d.followDate && d.assignedTo))
+                }
+                onClick={submit}
+              >
+                <Send size={13} />
+                {save.isPending
+                  ? "Updating…"
+                  : d.reopen
+                    ? "Confirm reopening"
+                    : needed
+                      ? `Confirm ${next}`
+                      : "Update Project"}
+              </button>
+            </div>
+          </div>
           {error && <p role="alert">{error}</p>}
           {stale && (
             <button
               className="pj-link"
               onClick={() => {
-                set({ ...fresh(), note: d.note });
+                set({
+                  ...d,
+                  ...fresh(),
+                  note: d.note,
+                  completion: undefined,
+                  reason: undefined,
+                  reopen: undefined,
+                });
                 fail("");
               }}
             >
               Load latest stage and status, keeping my note
             </button>
           )}
-          <button
-            className="btn btn-primary"
-            disabled={
-              stale ||
-              (!needed &&
-                can("manage_followups") &&
-                (invalidDate ||
-                  !!(
-                    d.followDate &&
-                    (scheduleError(d.followDate, today) || !d.assignedTo)
-                  ))) ||
-              !!(needed && !can(needed)) ||
-              save.isPending ||
-              (!d.followDate &&
-                !d.note.trim() &&
-                d.stageId === p.stageId &&
-                d.statusId === p.statusId)
-            }
-            onClick={submit}
-          >
-            {save.isPending
-              ? "Updating…"
-              : d.reopen
-                ? "Confirm reopening"
-                : needed
-                  ? `Confirm ${next}`
-                  : "Update Project"}
-          </button>
         </fieldset>
       )}
       {active && <Reminders p={p} reminderId={reminderId} />}
@@ -774,7 +804,7 @@ function Events({ p, timeline = false }: { p: Project; timeline?: boolean }) {
                 {e.kind === "Progress" && changed && (
                   <strong>Project progress changed</strong>
                 )}
-                {(e.stage || e.status) && e.note && (
+                {(e.stage || e.status) && !changed && (
                   <small className="pj-context">
                     {[e.stage, e.status].filter(Boolean).join(" · ")}
                   </small>
@@ -798,7 +828,10 @@ function Events({ p, timeline = false }: { p: Project; timeline?: boolean }) {
               </>
             );
             return (
-              <article key={e.id} className="pj-box pj-stack">
+              <article
+                key={e.id}
+                className={timeline ? "pj-box pj-stack" : "note-item pj-stack"}
+              >
                 <div className="pj-row pj-actor">
                   {e.avatar ? (
                     <img
@@ -810,7 +843,17 @@ function Events({ p, timeline = false }: { p: Project; timeline?: boolean }) {
                     <span className="avatar">{e.actor.charAt(0)}</span>
                   )}
                   <strong>{e.actor}</strong>
-                  <small>{date(e.createdAt)}</small>
+                  <small>
+                    <time dateTime={e.createdAt}>
+                      {timeline
+                        ? date(e.createdAt)
+                        : new Date(e.createdAt).toLocaleString("en-IN", {
+                            dateStyle: "medium",
+                            timeStyle: "short",
+                            timeZone: "Asia/Kolkata",
+                          }) + " IST"}
+                    </time>
+                  </small>
                 </div>
                 {body}
               </article>

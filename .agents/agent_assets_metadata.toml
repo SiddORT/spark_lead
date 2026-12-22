@@ -217,3 +217,17 @@ mtime_ms = 1797831426139
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/f1ccbebf-9641-4135-8591-7af14f420c85/18374adc-2793-448d-904d-0df0bcb9dfc2"
 storage_version_token = "1797831579858717"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "95xWNGsKSH1dD0AZnvgRK"
+uri = "file://generated-artifacts/SparkLead-drawer-verification.zip"
+type = "unspecified"
+title = "SparkLead drawer verification"
+description = "Updated 152-case ledger, screenshots, changed files, test limitations and before/after development data checks."
+logical_id = "a98ef158-2be3-4656-a7ab-c3ebfe6616f2"
+content_hash = "sha256:9b978d30e8ace5a31ade2a042e594cc4679d0eda334ab2e8ccc39e77845fb6e2"
+size = 723188
+mtime_ms = 1797925780880
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/a98ef158-2be3-4656-a7ab-c3ebfe6616f2/b17ee7db-10b4-4268-b356-960c7eccda10"
+storage_version_token = "1797925791845459"
+content_type = "application/octet-stream"
