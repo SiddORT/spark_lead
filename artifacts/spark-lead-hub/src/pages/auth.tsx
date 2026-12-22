@@ -4,6 +4,7 @@ import { useAuth } from "@/components/auth-provider";
 import { useTheme } from "@/components/theme-provider";
 import { Eye, EyeOff, Sun, Moon } from "lucide-react";
 import { BrandBlock } from "@/components/brand-logo";
+import { signOutNotice } from "@/lib/session-sign-out";
 
 export function AuthPage() {
   const [email, setEmail] = useState("");
@@ -20,12 +21,7 @@ export function AuthPage() {
   const [btnActive, setBtnActive] = useState(false);
 
   const isLight = theme === "light";
-  const reason = new URLSearchParams(window.location.search).get("reason");
-  const notice = reason === "inactivity"
-    ? "You were signed out after 15 minutes of inactivity. Sign in again to continue."
-    : reason === "expired"
-      ? "Your session expired. Sign in again to continue."
-      : null;
+  const notice = signOutNotice(window.location.search);
 
   useEffect(() => {
     if (!authLoading && token) setLocation("/");

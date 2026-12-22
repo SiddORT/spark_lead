@@ -1,7 +1,8 @@
 import { clearAllLeadDrafts } from "@/lib/new-lead-draft";
+import { createSignOut } from "@/lib/session-sign-out";
 import { Timer } from "lucide-react";
 import * as apiKeys from "@workspace/api-client-react";
-import { useEffect, useLayoutEffect, useRef, useCallback, useState, ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useCallback, useState, ReactNode } from "react";
 import { useGetMe, setUnauthorizedHandler } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
@@ -133,20 +134,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     pollRef.current      = null;
   }, []);
 
-  const signOut = useCallback((reason: 'inactivity' | 'manual' | 'expired' = 'manual') => {
+  const signOut = useMemo(() => createSignOut(tokenRef, () => {
+    setToken(null);
     clearAllTimers();
     setShowWarning(false);
     setCountdown(Math.floor(WARN_BEFORE / 1000));
     clearAllLeadDrafts();
     queryClient.clear();
-    setToken(null);
     try { localStorage.removeItem(ACTIVITY_KEY); } catch {}
-    // Tag the redirect so /auth can show the right message
-    const suffix = reason === 'inactivity' ? '?reason=inactivity' : reason === 'expired' ? '?reason=expired' : '';
-    setLocation('/auth' + suffix);
-  }, [clearAllTimers, setToken, setLocation, queryClient]);
+  }, setLocation), [clearAllTimers, setToken, setLocation, queryClient]);
+  const manualSignOut = useCallback(() => signOut('manual'), [signOut]);
 
-  // Register global 401 handler — any API call returning 401 triggers sign-out as "expired"
+  // A 401 expires an active session, but cannot replace an earlier sign-out reason.
   useEffect(() => {
     setUnauthorizedHandler(() => signOut('expired'));
     return () => setUnauthorizedHandler(null);
@@ -394,7 +393,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider value={{
       user, token, setToken, loading: loadingUser && !!token,
       role: user?.role, permissions, hasPermission, refreshPermissions,
-      isWhitelisted: user?.isWhitelisted, signOut
+      isWhitelisted: user?.isWhitelisted, signOut: manualSignOut
     }}>
       {!changingRole && children}
 
