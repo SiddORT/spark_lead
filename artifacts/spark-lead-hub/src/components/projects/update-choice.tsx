@@ -33,14 +33,22 @@ export function UpdateChoice({
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="field-input pj-choice"
+          className="cselect-trigger pj-choice"
           aria-label={`${label}: ${name}`}
           disabled={disabled}
           title={name}
         >
-          {selected?.color && <i style={{ background: selected.color }} />}
-          <span>{name}</span>
-          <ChevronDown size={14} />
+          {selected?.color && (
+            <i className="cselect-dot" style={{ background: selected.color }} />
+          )}
+          <span
+            className={
+              label.startsWith("Project ") ? "cselect-value" : undefined
+            }
+          >
+            {name}
+          </span>
+          <ChevronDown size={14} className="cselect-chevron" />
         </button>
       </PopoverTrigger>
       <PopoverContent className="pj-choice-menu" collisionPadding={8}>

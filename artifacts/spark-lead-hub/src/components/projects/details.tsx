@@ -154,8 +154,8 @@ function Editor({ p, done }: { p: Project; done: () => void }) {
     }
   }
   return (
-    <fieldset className="pj-stack pj-box" disabled={busy}>
-      <h3>Edit details</h3>
+    <fieldset className="details-section pj-editor" disabled={busy}>
+      <h3 className="details-section-label">Edit details</h3>
       {can("edit_details") && (
         <>
           <label>
@@ -276,7 +276,7 @@ export function Details({
       ) : (
         <>
           <div className="pj-row justify-between">
-            <h3>Project information</h3>
+            <h3 className="details-section-label">Project information</h3>
             {editable && (
               <button
                 className="btn btn-secondary btn-sm"
@@ -300,15 +300,15 @@ export function Details({
               Description: d.description ?? s.description,
             }}
           />
-          <h3>Project ownership</h3>
+          <h3 className="details-section-label">Project ownership</h3>
           <Fields
             items={{
               "Project owner": d.owner?.name || "Unassigned",
               "Team members": d.team?.map((x) => x.name).join(", ") || "None",
             }}
           />
-          <h3>Project dates</h3>
-          <dl className="pj-grid">
+          <h3 className="details-section-label">Project dates</h3>
+          <dl className="lead-read-fields">
             {keys.map((k) => {
               const selected = k === reminderId;
               const state =
@@ -323,7 +323,7 @@ export function Details({
                   data-selected-reminder={selected || undefined}
                   tabIndex={selected ? -1 : undefined}
                 >
-                  <dt>{dates[k]}</dt>
+                  <dt className="field-label">{dates[k]}</dt>
                   <dd>
                     {d[k] ? formatShortDate(d[k]) : "Not set"}
                     {label && (
@@ -354,9 +354,9 @@ export function Details({
             ))}
         </>
       )}
-      <h3>Client information</h3>
+      <h3 className="details-section-label">Client information</h3>
       <Fields items={{ Email: s.email, Phone: s.phone }} />
-      <h3>Record information</h3>
+      <h3 className="details-section-label">Record information</h3>
       <Fields
         items={{ Created: date(p.createdAt), Updated: date(p.updatedAt) }}
       />

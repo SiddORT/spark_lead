@@ -1,3 +1,4 @@
+import { DrawerBackdrop, DrawerClose, StageBadge, DrawerTab, ActivityEntry, ActivityNote, NoteAuthor, NoteComposer, NoteDate, HistorySearch } from "./drawer-presentation";
 import { useCompanyOptions, useServiceOptions } from "@/hooks/use-master-options";
 import { failureMessage } from "@/lib/feedback";
 import {ExpandableText} from "./expandable-text";
@@ -262,7 +263,7 @@ function NotesSection({ leadId }: { leadId: string }) {
   return (
     <div className="notes-tab">
       {/* Input area */}
-      <PermissionCheck resource="leads" action="create"><div className="notes-input-wrap">
+      <PermissionCheck resource="leads" action="create"><NoteComposer input={
         <textarea
           className="notes-textarea"
           placeholder="Type a new note…"
@@ -273,23 +274,9 @@ function NotesSection({ leadId }: { leadId: string }) {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !addMutation.isPending) handleAddNote();
           }}
         />
-        <div className="notes-input-footer">
+        }>
           <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", minWidth: 0, gap: "var(--sp-2)" }}>
-            <CalendarClock size={13} style={{ color: "var(--text-muted)", flexShrink: 0 }} />
-            <input
-              type="date"
-              aria-label="Note follow-up date"
-              className="field-input"
-              style={{ fontSize: "var(--text-xs)", padding: "2px 6px", height: "auto", width: 140 }}
-              value={followUpDate}
-              onChange={(e) => setFollowUpDate(e.target.value)}
-              title={followUpDate ? formatFullDate(followUpDate) : "Follow-up date for this note"}
-            />
-            {followUpDate && (
-              <span style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)", whiteSpace: "normal", overflowWrap: "anywhere" }}>
-                {formatFullDate(followUpDate)}
-              </span>
-            )}
+            <NoteDate aria-label="Note follow-up date" value={followUpDate} onChange={e=>setFollowUpDate(e.target.value)} day={followUpDate ? formatFullDate(followUpDate) : undefined} title={followUpDate ? formatFullDate(followUpDate) : "Follow-up date for this note"}/>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: "var(--sp-2)", marginLeft: "auto" }}>
             <span className="notes-hint">⌘ + Enter to submit</span>
@@ -302,24 +289,11 @@ function NotesSection({ leadId }: { leadId: string }) {
               <Send size={13} /> {addMutation.isPending ? "Adding…" : "Add Note"}
             </button>
           </div>
-        </div>
-      </div>
-
+      </NoteComposer>
       </PermissionCheck>
       {/* Search bar */}
       {allNotes.length > 0 && (
-        <div style={{ padding: "var(--sp-2) var(--sp-4)", borderBottom: "1px solid var(--border)" }}>
-          <div style={{ position: "relative" }}>
-            <Search size={13} style={{ position: "absolute", left: 8, top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)", pointerEvents: "none" }} />
-            <input
-              className="field-input"
-              style={{ paddingLeft: 28, fontSize: "var(--text-xs)", height: 30 }}
-              placeholder="Search notes…"
-              value={noteSearch}
-              onChange={(e) => setNoteSearch(e.target.value)}
-            />
-          </div>
-        </div>
+        <HistorySearch value={noteSearch} change={setNoteSearch} placeholder="Search notes…"/>
       )}
 
       {/* Notes list */}
@@ -334,14 +308,7 @@ function NotesSection({ leadId }: { leadId: string }) {
           filteredNotes.map((n) => (
             <div key={n.id} className="note-item">
               <div className="note-header">
-                <div className="note-author">
-                  <div className="avatar avatar-sm">{(n.authorName || "?")[0].toUpperCase()}</div>
-                  <span className="note-author-name">{n.authorName}</span>
-                  <span className="note-time">
-                    <Clock size={11} style={{ display: "inline", verticalAlign: "middle" }} />{" "}
-                    {format(new Date(n.createdAt), "MMM d, h:mm a")}
-                  </span>
-                </div>
+                <NoteAuthor name={n.authorName} stamp={format(new Date(n.createdAt), "MMM d, h:mm a")}/>
                 <div style={{ display: "flex", alignItems: "center", gap: "var(--sp-2)" }}>
                   {(n as any).followUpDate && (
                     <span style={{
@@ -1267,21 +1234,13 @@ function TimelineTab({ leadId, canSeeFiles }: { leadId: string; canSeeFiles: boo
   return (
     <div className="timeline-tab">
       {uniqueActivities.map((a, idx) => (
-        <div key={a.id} className="timeline-entry">
-          <div className="timeline-left">
-            <div className="timeline-avatar">{(a.actorName || "?")[0].toUpperCase()}</div>
-            {idx < uniqueActivities.length - 1 && <div className="timeline-line" />}
-          </div>
-          <div className="timeline-body">
-            <div className="timeline-action">
+        <ActivityEntry key={a.id} actor={a.actorName} at={a.createdAt} connected={idx < uniqueActivities.length-1}>
               {a.action === "note_added" ? (
                 <>
                   <strong>{a.actorName}</strong>
                   <span style={{ color: "var(--text-secondary)" }}> added a note</span>
                   {a.noteContent && (
-                    <div style={{ marginTop: 6, padding: "6px 10px", background: "var(--bg-subtle)", borderLeft: "2px solid hsl(196 100% 46% / 0.4)", borderRadius: "0 4px 4px 0", fontSize: "var(--text-xs)", color: "var(--text-secondary)", fontStyle: "italic", lineHeight: 1.5 }}>
-                      <ExpandableText text={a.noteContent}/>
-                    </div>
+                    <ActivityNote text={a.noteContent}/>
                   )}
                   {a.newValue && (
                     <div style={{ marginTop: 6 }}>
@@ -1331,13 +1290,7 @@ function TimelineTab({ leadId, canSeeFiles }: { leadId: string; canSeeFiles: boo
                   <span className="timeline-created"> created this lead</span>
                 </>
               )}
-            </div>
-            <div className="timeline-time">
-              <Clock size={10} style={{ display: "inline", marginRight: 3, verticalAlign: "middle" }} />
-              {formatDistanceToNow(new Date(a.createdAt), { addSuffix: true })}
-            </div>
-          </div>
-        </div>
+        </ActivityEntry>
       ))}
     </div>
   );
@@ -1612,12 +1565,7 @@ export function LeadDetailSheet({
   return createPortal(
     <>
       {/* ── Backdrop ── */}
-      <div
-        className="lead-sheet-backdrop"
-        onClick={() => onOpenChange(false)}
-        onWheel={(e) => e.stopPropagation()}
-        onTouchMove={(e) => e.preventDefault()}
-      />
+      <DrawerBackdrop onClick={()=>onOpenChange(false)}/>
 
       {/* ── Sheet panel ── */}
       <div className="lead-sheet" ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Lead details"
@@ -1640,24 +1588,8 @@ export function LeadDetailSheet({
             </h2>
             {lead && (
               <div className="sheet-lead-meta">
-                {lead.stageName && (
-                  <span
-                    className="sheet-badge sheet-badge-stage"
-                    style={{ "--c": lead.stageColor ?? "var(--teal)" } as React.CSSProperties}
-                  >
-                    <span className="sheet-badge-dot" />
-                    {lead.stageName}
-                  </span>
-                )}
-                {lead.statusName && (
-                  <span
-                    className="sheet-badge sheet-badge-status"
-                    style={{ "--c": lead.statusColor ?? "var(--text-muted)" } as React.CSSProperties}
-                  >
-                    <span className="sheet-badge-dot" />
-                    {lead.statusName}
-                  </span>
-                )}
+                {lead.stageName && <StageBadge color={lead.stageColor}>{lead.stageName}</StageBadge>}
+                {lead.statusName && <StageBadge status color={lead.statusColor}>{lead.statusName}</StageBadge>}
                 {lead.leadType && (
                   <LeadTypeBadge type={lead.leadType} size={13} />
                 )}
@@ -1770,13 +1702,7 @@ export function LeadDetailSheet({
                 </button>
               )}
             </PermissionCheck>
-            <button
-              className="sheet-close-btn"
-              onClick={() => onOpenChange(false)}
-              aria-label="Close"
-            >
-              <X size={16} />
-            </button>
+            <DrawerClose close={()=>onOpenChange(false)}/>
           </div>
         </div>
 
@@ -1797,15 +1723,13 @@ export function LeadDetailSheet({
             { id: "timeline",  label: "Timeline",       icon: <History size={13} /> },
             { id: "documents", label: "Documents",      icon: <Folder size={13} /> },
           ].filter(tab => tab.id !== "documents" || canSeeFiles).map((tab) => (
-            <button
-              key={tab.id}
-              className={`sheet-tab ${activeTab === tab.id ? "is-active" : ""}`}
+            <DrawerTab key={tab.id} active={activeTab===tab.id}
               onClick={() => setActiveTab(tab.id as "details" | "notes" | "timeline" | "documents")}
               type="button"
             >
               {tab.icon}
               {tab.label}
-            </button>
+            </DrawerTab>
           ))}
         </div>
 

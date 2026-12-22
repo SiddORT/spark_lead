@@ -231,3 +231,17 @@ mtime_ms = 1797925780880
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/a98ef158-2be3-4656-a7ab-c3ebfe6616f2/b17ee7db-10b4-4268-b356-960c7eccda10"
 storage_version_token = "1797925791845459"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "_Ax6iWrXhqwXLN94l1eXT"
+uri = "file://generated-artifacts/SparkLead-drawer-comparisons.zip"
+type = "unspecified"
+title = "SparkLead • Lead and Project drawer comparisons"
+description = "16 side-by-side screenshot pairs, browser style measurements, integrity checks, findings and the updated 165-case ledger."
+logical_id = "f3274c96-001a-4de7-ae7e-b83b2354fdbf"
+content_hash = "sha256:873a05124af259350544d1530c33470d2c5f94934a73a8b18b082d9d9ad0f61e"
+size = 1832052
+mtime_ms = 1797930755193
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/f3274c96-001a-4de7-ae7e-b83b2354fdbf/4abb82e1-7bdd-486c-8bb4-56a2d73aecae"
+storage_version_token = "1797930783326172"
+content_type = "application/octet-stream"

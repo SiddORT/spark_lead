@@ -1,8 +1,14 @@
 import { useState, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Download, Eye, Trash2, Upload } from "lucide-react";
+import { Download, ExternalLink, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import type { Project } from "@workspace/api-client-react";
+import {
+  EmptyDocuments,
+  UploadControl,
+  HistorySearch,
+} from "../drawer-presentation";
+import { format } from "date-fns";
+import type { Project, ProjectStep } from "@workspace/api-client-react";
 import { useDelivery } from "./data";
 import {
   DocumentAction,
@@ -35,7 +41,7 @@ function Actions({ p, d }: { p: Project; d: Doc }) {
         className="docs-action-btn"
         aria-label={"View " + d.name}
       >
-        <Eye size={16} /> View
+        <ExternalLink size={15} />
       </DocumentAction>
       <DocumentAction
         url={url}
@@ -44,7 +50,7 @@ function Actions({ p, d }: { p: Project; d: Doc }) {
         className="docs-action-btn"
         aria-label={"Download " + d.name}
       >
-        <Download size={16} /> Download
+        <Download size={15} />
       </DocumentAction>
     </>
   );
@@ -68,7 +74,8 @@ export function TimelineFile({ p, id }: { p: Project; id: string }) {
     </small>
   );
 }
-export function Files({ p }: { p: Project }) {
+export function Files({ p, steps }: { p: Project; steps: ProjectStep[] }) {
+  const [search, type] = useState("");
   const { can, request, refresh } = useDelivery(),
     q = useFiles(p),
     input = useRef<HTMLInputElement>(null),
@@ -97,9 +104,16 @@ export function Files({ p }: { p: Project }) {
     }
   }
   return (
-    <div className="pj-stack">
+    <div
+      style={{
+        padding: "var(--sp-5)",
+        display: "flex",
+        flexDirection: "column",
+        gap: "var(--sp-4)",
+      }}
+    >
       {can("upload_files") && (
-        <>
+        <div className="flex flex-wrap items-center gap-3">
           <input
             hidden
             type="file"
@@ -109,16 +123,16 @@ export function Files({ p }: { p: Project }) {
               e.target.value = "";
             }}
           />
-          <button
-            className="btn btn-primary"
+          <UploadControl
+            busy={busy}
             disabled={busy}
-            onClick={() => input.current?.click()}
-          >
-            <Upload size={15} />
-            {busy ? "Working…" : "Upload document"}
-          </button>
-          <small>Project files only · up to 20 MB each</small>
-        </>
+            choose={() => input.current?.click()}
+            title="Upload a project document"
+            stage={steps.find((t) => t.id === p.stageId)?.name}
+            status={steps.find((t) => t.id === p.statusId)?.name}
+          />
+          <span className="note-time">Up to 20 MB per file</span>
+        </div>
       )}
       {!can("view_files") && !can("delete_files") ? (
         <p>File viewing is restricted.</p>
@@ -127,37 +141,79 @@ export function Files({ p }: { p: Project }) {
       ) : q.isError ? (
         <button onClick={() => q.refetch()}>Unable to load files. Retry</button>
       ) : !q.data?.length ? (
-        "No project documents yet."
+        <EmptyDocuments>
+          {can("upload_files")
+            ? "Upload project deliverables, agreements or supporting files for this project."
+            : "No documents have been added."}
+        </EmptyDocuments>
       ) : (
-        q.data.map((d) => {
-          const { Icon, className } = getFileTypeMeta(d.mime, d.name);
-          return (
-            <div className="pj-box pj-stack" key={d.id}>
-              <div className="pj-row">
-                <span className={"docs-file-icon " + className}>
-                  <Icon size={18} />
-                </span>
-                <strong style={{ minWidth: 0 }}>{d.name}</strong>
-              </div>
-              <small>
-                {formatFileSize(d.size)} · {d.uploader} ·{" "}
-                {new Date(d.createdAt).toLocaleString("en-IN")}
-              </small>
-              <div className="pj-row flex-wrap">
-                {can("view_files") && <Actions p={p} d={d} />}
-                {can("delete_files") && (
-                  <button
-                    className="docs-action-btn is-danger"
-                    disabled={busy}
-                    onClick={() => change(undefined, d)}
-                  >
-                    <Trash2 size={15} /> Delete
-                  </button>
-                )}
-              </div>
-            </div>
-          );
-        })
+        <>
+          <HistorySearch
+            placeholder="Search documents…"
+            value={search}
+            change={type}
+          />
+          <div className="docs-list">
+            {q.data
+              .filter((d) =>
+                [d.name, d.uploader]
+                  .join(" ")
+                  .toLowerCase()
+                  .includes(search.trim().toLowerCase()),
+              )
+              .map((d) => {
+                const { Icon, className, label } = getFileTypeMeta(
+                  d.mime,
+                  d.name,
+                );
+                return (
+                  <div className="docs-row" key={d.id}>
+                    <span
+                      className={"docs-file-icon " + className}
+                      title={label}
+                      aria-label={label}
+                    >
+                      <Icon size={17} strokeWidth={1.8} />
+                    </span>
+                    <div className="docs-info">
+                      <div className="docs-name" title={d.name}>
+                        {d.name}
+                      </div>
+                      <div className="docs-sub">
+                        <span>{formatFileSize(d.size)}</span>
+                        <span className="docs-dot">·</span>
+                        <span>
+                          {format(new Date(d.createdAt), "d MMM yyyy, h:mm a")}
+                        </span>
+                        <span className="docs-dot">·</span>
+                        <span>{d.uploader}</span>
+                      </div>
+                    </div>
+                    <div className="docs-actions">
+                      {can("view_files") && <Actions p={p} d={d} />}
+                      {can("delete_files") && (
+                        <button
+                          className="docs-action-btn is-danger"
+                          aria-label={"Delete " + d.name}
+                          title="Delete Document"
+                          disabled={busy}
+                          onClick={() => change(undefined, d)}
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            {!q.data.some((d) =>
+              [d.name, d.uploader]
+                .join(" ")
+                .toLowerCase()
+                .includes(search.trim().toLowerCase()),
+            ) && <p>No matching documents</p>}
+          </div>
+        </>
       )}
     </div>
   );

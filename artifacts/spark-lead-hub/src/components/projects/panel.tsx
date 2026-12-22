@@ -17,16 +17,22 @@ import {
   getGetProjectQueryKey,
   useGetProjectHistory,
 } from "@workspace/api-client-react";
-import { Sheet, SheetContent, SheetTitle } from "../ui/sheet";
-import { useAuth } from "../auth-provider";
+import * as Dialog from "@radix-ui/react-dialog";
+import { PipelineProgressBar } from "../stage-status-select";
 import {
-  Info,
-  History,
-  NotebookPen,
-  ExternalLink,
-  ArrowRight,
-  GitBranch,
-} from "lucide-react";
+  DrawerBackdrop,
+  DrawerClose,
+  DrawerTab,
+  StageBadge,
+  NoteComposer,
+  NoteAuthor,
+  ActivityEntry,
+  ActivityNote,
+  HistorySearch,
+} from "../drawer-presentation";
+import { FileText, MessageSquare } from "lucide-react";
+import { useAuth } from "../auth-provider";
+import { History, ExternalLink } from "lucide-react";
 import { Details, isTerminal } from "./details";
 import { toast } from "sonner";
 export const date = (v?: string | null, short = false) =>
@@ -64,10 +70,10 @@ export function Labels({ p, steps }: Context) {
 }
 function Fields({ items }: { items: Record<string, string | null> }) {
   return (
-    <dl className="pj-grid">
+    <dl className="lead-read-fields">
       {Object.entries(items).map(([k, v]) => (
         <div key={k}>
-          <dt>{k}</dt>
+          <dt className="field-label">{k}</dt>
           <dd>
             {v && (k === "Description" || k === "Closure note") ? (
               <ExpandableText text={v} />
@@ -101,63 +107,38 @@ function Conversion({ p }: { p: Project }) {
   );
 }
 function Progress({ p, steps }: Context) {
-  const stages = steps.filter((t) => !t.stageId),
-    index = stages.findIndex((t) => t.id === p.stageId);
-  const current = useRef<HTMLDivElement>(null);
+  const stages = steps.filter((t) => !t.stageId);
   useEffect(() => {
-    current.current?.scrollIntoView({ block: "nearest", inline: "center" });
-    const resize = () =>
-      current.current?.scrollIntoView({ block: "nearest", inline: "center" });
-    window.addEventListener("resize", resize);
-    return () => window.removeEventListener("resize", resize);
-  }, [index, p.stageId]);
+    function reveal() {
+      document
+        .querySelector(".pj-panel .pb-step.current")
+        ?.scrollIntoView({ block: "nearest", inline: "center" });
+    }
+    reveal();
+    window.addEventListener("resize", reveal);
+    return () => window.removeEventListener("resize", reveal);
+  }, [p.stageId, stages.length]);
+  if (!stages.length)
+    return (
+      <div className="pipeline-bar">
+        Unassigned · No project stages configured
+      </div>
+    );
   return (
-    <div className="pj-track" tabIndex={0} aria-label="Project progress">
-      {!stages.length
-        ? "Unassigned · No project stages configured"
-        : stages.map((s, i) => (
-            <div
-              key={s.id}
-              ref={i === index ? current : null}
-              aria-current={i === index ? "step" : undefined}
-              style={{
-                borderColor: i === index ? s.color : undefined,
-              }}
-            >
-              <span
-                role="img"
-                title={
-                  i === index
-                    ? "Current stage"
-                    : p.visitedStageIds?.includes(s.id)
-                      ? "Previously visited"
-                      : "Not recorded as visited"
-                }
-                style={{ borderColor: s.color }}
-                aria-label={
-                  i === index
-                    ? "Current"
-                    : p.visitedStageIds?.includes(s.id)
-                      ? "Visited"
-                      : "Not recorded as visited"
-                }
-              >
-                {i !== index && p.visitedStageIds?.includes(s.id) ? (
-                  <History size={14} aria-hidden="true" />
-                ) : (
-                  i + 1
-                )}
-              </span>
-              {s.name}
-              {i === index && (
-                <small>
-                  {steps.find((t) => t.id === p.statusId)?.name ||
-                    "Current stage"}
-                </small>
-              )}
-            </div>
-          ))}
-    </div>
+    <PipelineProgressBar
+      stages={stages.map((stage, i) => ({
+        ...stage,
+        displayName: stage.name,
+        sortOrder: i,
+        isActive: true,
+        statuses: steps
+          .filter((t) => t.stageId === stage.id)
+          .map((t) => ({ id: t.id, displayName: t.name })),
+      }))}
+      visited={p.visitedStageIds ?? []}
+      currentStageId={p.stageId}
+      currentStatusId={p.statusId}
+    />
   );
 }
 export function ProjectPanel({
@@ -274,158 +255,179 @@ export function ProjectPanel({
   }, [p, reminderId, tab, suspended, isFetching]);
   if (suspended) return null;
   return (
-    <Sheet open onOpenChange={(o) => !o && close()}>
-      <SheetContent
-        aria-describedby={undefined}
-        className="pj pj-panel"
-        onEscapeKeyDown={(event) => {
-          const dialog = document.querySelector<HTMLDialogElement>(
-            ".pj-panel dialog.doc-preview[open]",
-          );
-          if (dialog) {
-            event.preventDefault();
-            dialog.close();
-          }
-        }}
-        onCloseAutoFocus={(event) => event.preventDefault()}
-        onOpenAutoFocus={(event) => {
-          if (returning.current && source.current) {
-            event.preventDefault();
-            source.current.focus();
-          }
-          returning.current = false;
-        }}
-      >
-        <header>
-          <SheetTitle>
-            {p?.delivery?.name || s?.name || "Project details"}
-          </SheetTitle>
-          {p && s && (
+    <Dialog.Root open onOpenChange={(o) => !o && close()}>
+      <Dialog.Portal>
+        <Dialog.Overlay asChild>
+          <DrawerBackdrop />
+        </Dialog.Overlay>
+        <Dialog.Content
+          aria-describedby={undefined}
+          className="lead-sheet pj-panel"
+          onEscapeKeyDown={(event) => {
+            const dialog = document.querySelector<HTMLDialogElement>(
+              ".pj-panel dialog.doc-preview[open]",
+            );
+            if (dialog) {
+              event.preventDefault();
+              dialog.close();
+            }
+          }}
+          onCloseAutoFocus={(event) => event.preventDefault()}
+          onOpenAutoFocus={(event) => {
+            if (returning.current && source.current) {
+              event.preventDefault();
+              source.current.focus();
+            }
+            returning.current = false;
+          }}
+        >
+          <div className="sheet-topbar">
+            <div className="sheet-lead-identity">
+              <Dialog.Title
+                className="sheet-lead-name"
+                title={p?.delivery?.name || s?.name}
+              >
+                {p?.delivery?.name || s?.name || "Project details"}
+              </Dialog.Title>
+              {p && s && (
+                <div className="sheet-lead-meta">
+                  {[p.stageId, p.statusId].map((id, i) => {
+                    const step = steps.find((t) => t.id === id);
+                    return (
+                      <StageBadge key={i} status={!!i} color={step?.color}>
+                        {step?.name || (i ? "No status" : "Unassigned")}
+                      </StageBadge>
+                    );
+                  })}
+                  <span className="sheet-badge sheet-badge-type">
+                    {p.delivery?.lifecycle || "Ongoing"}
+                  </span>
+                  <span className="sheet-value-chip">
+                    {s.finalValue ? money(s.finalValue) : "Value: Not recorded"}
+                  </span>
+                  {p.canViewLead && hasPermission("leads", "read") && (
+                    <button
+                      className="pj-link"
+                      ref={source}
+                      onClick={() => {
+                        returning.current = true;
+                        viewLead(p.leadId);
+                      }}
+                    >
+                      View Original Lead <ExternalLink size={13} />
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+            <div className="sheet-topbar-actions">
+              <DrawerClose close={close} />
+            </div>
+          </div>
+          {isError ? (
+            <p role="alert" className="pj-box">
+              Unable to load this project.
+            </p>
+          ) : !p || !s ? (
+            "Loading…"
+          ) : (
             <>
-              <div className="pj-row flex-wrap">
-                <Labels p={p} steps={steps} />
-                <span className="pj-chip">
-                  {p.delivery?.lifecycle || "Ongoing"}
-                </span>
-              </div>
-              <div className="pj-row pj-meta flex-wrap">
-                <strong>Value: {money(s.finalValue)}</strong>
-                {p.canViewLead && hasPermission("leads", "read") && (
-                  <button
-                    className="pj-link pj-source"
-                    ref={source}
-                    onClick={() => {
-                      returning.current = true;
-                      viewLead(p.leadId);
-                    }}
-                  >
-                    View Original Lead <ExternalLink size={13} />
-                  </button>
+              <Progress p={p} steps={steps} />
+              <div
+                role="tablist"
+                aria-label="Project details"
+                className="sheet-tabs"
+              >
+                {["Details", "Project Update", "Timeline", "Documents"].map(
+                  (label, i) => {
+                    const pos = visibleTabs.indexOf(i);
+                    if (pos < 0) return null;
+                    const Icon = [FileText, MessageSquare, History, Folder][i];
+                    return (
+                      <DrawerTab
+                        active={tab === i}
+                        key={label}
+                        role="tab"
+                        aria-selected={tab === i}
+                        id={`project-tab-${i}`}
+                        aria-controls="project-content"
+                        tabIndex={tab === i ? 0 : -1}
+                        onKeyDown={(e) => {
+                          const next = (
+                            {
+                              ArrowRight:
+                                visibleTabs[(pos + 1) % visibleTabs.length],
+                              ArrowLeft:
+                                visibleTabs[
+                                  (pos + visibleTabs.length - 1) %
+                                    visibleTabs.length
+                                ],
+                              Home: 0,
+                              End: visibleTabs[visibleTabs.length - 1],
+                            } as Record<string, number>
+                          )[e.key];
+                          if (next === undefined) return;
+                          e.preventDefault();
+                          set(next);
+                          document
+                            .getElementById(`project-tab-${next}`)
+                            ?.focus();
+                        }}
+                        onClick={() => set(i)}
+                      >
+                        <Icon size={13} />
+                        {label}
+                      </DrawerTab>
+                    );
+                  },
                 )}
+              </div>
+              <div
+                className="sheet-body pj-body"
+                id="project-content"
+                role="tabpanel"
+                tabIndex={0}
+                aria-labelledby={`project-tab-${tab}`}
+              >
+                {tab === 0 && (
+                  <div className="details-section">
+                    <Details
+                      reminderId={dateReminder ? reminderId : undefined}
+                      p={p}
+                      steps={steps}
+                      Fields={Fields}
+                      money={money}
+                      date={date}
+                    />
+                    <section>
+                      <h3 className="details-section-label">Lead conversion</h3>
+                      <Conversion p={p} />
+                    </section>
+                  </div>
+                )}
+                <div hidden={tab !== 1}>
+                  <Update
+                    p={p}
+                    steps={steps}
+                    active={tab === 1}
+                    reminderId={dateReminder ? undefined : reminderId}
+                    draft={draft}
+                    set={setDraft}
+                  />
+                </div>
+                {tab === 2 &&
+                  (hasPermission("projects", "timeline") ? (
+                    <Events p={p} timeline />
+                  ) : (
+                    <p>Timeline access is restricted.</p>
+                  ))}
+                {allowedTab && tab === 3 && <Files p={p} steps={steps} />}
               </div>
             </>
           )}
-        </header>
-        {isError ? (
-          <p role="alert" className="pj-box">
-            Unable to load this project.
-          </p>
-        ) : !p || !s ? (
-          "Loading…"
-        ) : (
-          <>
-            <Progress p={p} steps={steps} />
-            <div
-              role="tablist"
-              aria-label="Project details"
-              className="pj-tabs"
-            >
-              {["Details", "Project Update", "Timeline", "Documents"].map(
-                (label, i) => {
-                  const pos = visibleTabs.indexOf(i);
-                  if (pos < 0) return null;
-                  const Icon = [Info, NotebookPen, History, Folder][i];
-                  return (
-                    <button
-                      key={label}
-                      role="tab"
-                      aria-selected={tab === i}
-                      id={`project-tab-${i}`}
-                      aria-controls="project-content"
-                      tabIndex={tab === i ? 0 : -1}
-                      onKeyDown={(e) => {
-                        const next = (
-                          {
-                            ArrowRight:
-                              visibleTabs[(pos + 1) % visibleTabs.length],
-                            ArrowLeft:
-                              visibleTabs[
-                                (pos + visibleTabs.length - 1) %
-                                  visibleTabs.length
-                              ],
-                            Home: 0,
-                            End: visibleTabs[visibleTabs.length - 1],
-                          } as Record<string, number>
-                        )[e.key];
-                        if (next === undefined) return;
-                        e.preventDefault();
-                        set(next);
-                        document.getElementById(`project-tab-${next}`)?.focus();
-                      }}
-                      onClick={() => set(i)}
-                    >
-                      <Icon size={14} />
-                      {label}
-                    </button>
-                  );
-                },
-              )}
-            </div>
-            <div
-              className="pj-body"
-              id="project-content"
-              role="tabpanel"
-              tabIndex={0}
-              aria-labelledby={`project-tab-${tab}`}
-            >
-              {tab === 0 && (
-                <div className="pj-stack">
-                  <Details
-                    reminderId={dateReminder ? reminderId : undefined}
-                    p={p}
-                    steps={steps}
-                    Fields={Fields}
-                    money={money}
-                    date={date}
-                  />
-                  <section className="pj-box pj-stack">
-                    <h3>Lead conversion</h3>
-                    <Conversion p={p} />
-                  </section>
-                </div>
-              )}
-              <div hidden={tab !== 1}>
-                <Update
-                  p={p}
-                  steps={steps}
-                  active={tab === 1}
-                  reminderId={dateReminder ? undefined : reminderId}
-                  draft={draft}
-                  set={setDraft}
-                />
-              </div>
-              {tab === 2 &&
-                (hasPermission("projects", "timeline") ? (
-                  <Events p={p} timeline />
-                ) : (
-                  <p>Timeline access is restricted.</p>
-                ))}
-              {allowedTab && tab === 3 && <Files p={p} />}
-            </div>
-          </>
-        )}
-      </SheetContent>
-    </Sheet>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 type Draft = import("@workspace/api-client-react").ProjectProgress;
@@ -471,6 +473,7 @@ function Update({
   useEffect(() => {
     fail("");
   }, [d.requestId]);
+  const [search, type] = useState("");
   const stale = d.revision !== p.revision;
   function submit() {
     if (submitting.current || stale) return;
@@ -533,7 +536,7 @@ function Update({
   const stages = steps.filter((s) => !s.stageId),
     statuses = steps.filter((s) => s.stageId && s.stageId === d.stageId);
   return (
-    <div className="pj-stack">
+    <div className="notes-tab">
       {locked && !d.reopen && (
         <section className="pj-box pj-stack">
           This project is {p.delivery?.lifecycle}.{" "}
@@ -552,12 +555,12 @@ function Update({
       {(can("update") || can("manage_followups")) && (!locked || d.reopen) && (
         <fieldset className="pj-stack pj-composer" disabled={save.isPending}>
           {can("update") && (
-            <div className="pj-grid">
+            <div className="details-row">
               {[stages, statuses].map((options, i) => {
                 const label = i ? "Project Status" : "Project Stage";
                 return (
                   <div key={label}>
-                    <span className="pj-caption">{label}</span>
+                    <span className="field-label">{label}</span>
                     <UpdateChoice
                       label={label}
                       value={i ? d.statusId : d.stageId}
@@ -652,63 +655,64 @@ function Update({
               Cancel reopening
             </button>
           )}
-          <div className="notes-input-wrap">
-            {can("update") && (
-              <textarea
-                className="notes-textarea"
-                rows={3}
-                maxLength={20000}
-                aria-label="Project update note"
-                placeholder="Type a project update..."
-                value={d.note}
-                onChange={(e) =>
-                  set({
-                    ...d,
-                    requestId: crypto.randomUUID(),
-                    note: e.target.value,
-                  })
-                }
+          <NoteComposer
+            input={
+              can("update") && (
+                <textarea
+                  className="notes-textarea"
+                  rows={3}
+                  maxLength={20000}
+                  aria-label="Project update note"
+                  placeholder="Type a project update..."
+                  value={d.note}
+                  onChange={(e) =>
+                    set({
+                      ...d,
+                      requestId: crypto.randomUUID(),
+                      note: e.target.value,
+                    })
+                  }
+                />
+              )
+            }
+          >
+            {scheduling && (
+              <Schedule
+                p={p}
+                value={d}
+                set={set}
+                invalid={invalidDate}
+                setInvalid={setInvalidDate}
+                busy={save.isPending}
               />
             )}
-            <div className="notes-input-footer">
-              {scheduling && (
-                <Schedule
-                  p={p}
-                  value={d}
-                  set={set}
-                  invalid={invalidDate}
-                  setInvalid={setInvalidDate}
-                  busy={save.isPending}
-                />
-              )}
-              <button
-                className="btn btn-primary btn-sm"
-                disabled={
-                  stale ||
-                  save.isPending ||
-                  (!can("update") && changed) ||
-                  (scheduling &&
-                    (invalidDate ||
-                      !!(
-                        d.followDate &&
-                        (scheduleError(d.followDate, today) || !d.assignedTo)
-                      ))) ||
-                  !!(needed && !can(needed)) ||
-                  (!changed && !(scheduling && d.followDate && d.assignedTo))
-                }
-                onClick={submit}
-              >
-                <Send size={13} />
-                {save.isPending
-                  ? "Updating…"
-                  : d.reopen
-                    ? "Confirm reopening"
-                    : needed
-                      ? `Confirm ${next}`
-                      : "Update Project"}
-              </button>
-            </div>
-          </div>
+            <button
+              className="btn btn-primary btn-sm"
+              disabled={
+                stale ||
+                save.isPending ||
+                (!can("update") && changed) ||
+                (scheduling &&
+                  (invalidDate ||
+                    !!(
+                      d.followDate &&
+                      (scheduleError(d.followDate, today) || !d.assignedTo)
+                    ))) ||
+                !!(needed && !can(needed)) ||
+                (!changed && !(scheduling && d.followDate && d.assignedTo))
+              }
+              onClick={submit}
+            >
+              <Send size={13} />
+              {save.isPending
+                ? "Updating…"
+                : d.reopen
+                  ? "Confirm reopening"
+                  : needed
+                    ? `Confirm ${next}`
+                    : "Update Project"}
+            </button>
+          </NoteComposer>
           {error && <p role="alert">{error}</p>}
           {stale && (
             <button
@@ -730,8 +734,23 @@ function Update({
           )}
         </fieldset>
       )}
-      {active && <Reminders p={p} reminderId={reminderId} />}
-      {active && can("timeline") && <Events p={p} />}
+      {active && (
+        <>
+          {(can("timeline") ||
+            p.reminders?.some((r) => r.state === "Active")) && (
+            <HistorySearch
+              value={search}
+              change={type}
+              placeholder="Search updates…"
+            />
+          )}
+          {can("timeline") ? (
+            <Events p={p} search={search} reminderId={reminderId} />
+          ) : (
+            <Reminders p={p} reminderId={reminderId} search={search} />
+          )}
+        </>
+      )}
     </div>
   );
 }
@@ -750,9 +769,18 @@ function More({ children }: { children: React.ReactNode }) {
     </>
   );
 }
-function Events({ p, timeline = false }: { p: Project; timeline?: boolean }) {
+function Events({
+  p,
+  timeline = false,
+  search = "",
+  reminderId,
+}: {
+  reminderId?: string;
+  p: Project;
+  timeline?: boolean;
+  search?: string;
+}) {
   const [page, set] = useState(1),
-    [search, type] = useState(""),
     [q, filter] = useState("");
   useEffect(() => {
     const t = setTimeout(() => {
@@ -772,18 +800,14 @@ function Events({ p, timeline = false }: { p: Project; timeline?: boolean }) {
     },
   );
   return (
-    <div className="pj-stack">
+    <div className={timeline ? "timeline-tab" : "notes-list"}>
       {!timeline && (
-        <>
-          <h3>Project update history</h3>
-          <input
-            className="field-input"
-            aria-label="Search updates"
-            placeholder="Search updates…"
-            value={search}
-            onChange={(e) => type(e.target.value)}
-          />
-        </>
+        <Reminders
+          p={p}
+          reminderId={reminderId}
+          search={search}
+          history={data?.rows}
+        />
       )}
       {isError ? (
         "Could not load activity."
@@ -791,95 +815,140 @@ function Events({ p, timeline = false }: { p: Project; timeline?: boolean }) {
         "Loading activity…"
       ) : (
         <>
-          {!timeline && !data.rows.length && (
-            <small>
-              {q ? "No matching updates" : "No project updates yet."}
-            </small>
-          )}
+          {!timeline &&
+            !data.rows.length &&
+            !p.reminders?.some(
+              (r) =>
+                r.state === "Active" &&
+                [r.name, r.note, r.date, r.time]
+                  .join(" ")
+                  .toLowerCase()
+                  .includes(search.trim().toLowerCase()),
+            ) && (
+              <div
+                className="empty-state"
+                style={{ padding: "var(--sp-10) var(--sp-6)" }}
+              >
+                <div className="empty-state-icon">
+                  <MessageSquare size={20} />
+                </div>
+                <div className="empty-state-title">
+                  {q ? "No matching updates" : "No updates yet"}
+                </div>
+                <div className="empty-state-desc">
+                  {q
+                    ? "Try a different search term"
+                    : "Project updates and follow-ups will appear here."}
+                </div>
+              </div>
+            )}
           {data.rows.map((e) => {
             const changed = e.oldStage !== e.stage || e.oldStatus !== e.status;
-            const body = (
-              <>
-                {e.kind !== "Progress" && <strong>{e.kind}</strong>}
-                {e.kind === "Progress" && changed && (
-                  <strong>Project progress changed</strong>
-                )}
-                {(e.stage || e.status) && !changed && (
-                  <small className="pj-context">
+            const action =
+              e.kind === "Progress" || !e.kind
+                ? changed
+                  ? "updated project progress"
+                  : "added a project update"
+                : (
+                    {
+                      "Follow-up scheduled": "scheduled a follow-up",
+                      "Follow-up completed": "completed a follow-up",
+                      "Follow-up rescheduled": "rescheduled a follow-up",
+                      "Follow-up cancelled": "cancelled a follow-up",
+                      "Details changed": "updated project details",
+                      "Document uploaded": "uploaded a document",
+                      "Document deleted": "deleted a document",
+                    } as Record<string, string>
+                  )[e.kind] || `· ${e.kind}`;
+            const context = changed
+              ? [
+                  ["Stage", e.oldStage, e.stage],
+                  ["Status", e.oldStatus, e.status],
+                ]
+                  .filter(([, a, b]) => a !== b)
+                  .map(([title, a, b]) => (
+                    <div key={title} className="note-time flex-wrap">
+                      <span className="timeline-field">{title}</span>{" "}
+                      {a || "Unassigned"}{" "}
+                      <span className="timeline-arrow">→</span>{" "}
+                      <span className="timeline-new-val">
+                        {b || "Unassigned"}
+                      </span>
+                    </div>
+                  ))
+              : (e.stage || e.status) && (
+                  <div className="note-time">
                     {[e.stage, e.status].filter(Boolean).join(" · ")}
-                  </small>
-                )}
-                {changed &&
-                  [
-                    ["Stage", e.oldStage, e.stage],
-                    ["Status", e.oldStatus, e.status],
-                  ]
-                    .filter(([, prev, next]) => prev !== next)
-                    .map(([label, prev, next]) => (
-                      <div key={label} className="pj-row flex-wrap">
-                        {label}
-                        <span className="pj-chip">{prev || "Unassigned"}</span>
-                        <ArrowRight size={13} />
-                        <span className="pj-chip">{next || "Unassigned"}</span>
-                      </div>
-                    ))}
-                {e.note && <ExpandableText text={e.note} />}
-                {e.documentId && <TimelineFile p={p} id={e.documentId} />}
-              </>
+                  </div>
+                );
+            const file = e.documentId && (
+              <TimelineFile p={p} id={e.documentId} />
             );
+            if (timeline)
+              return (
+                <ActivityEntry
+                  key={e.id}
+                  actor={e.actor}
+                  at={e.createdAt}
+                  connected
+                >
+                  <strong>{e.actor}</strong> {action}
+                  {context}
+                  {e.note && <ActivityNote text={e.note} />}
+                  {file}
+                </ActivityEntry>
+              );
             return (
-              <article
-                key={e.id}
-                className={timeline ? "pj-box pj-stack" : "note-item pj-stack"}
-              >
-                <div className="pj-row pj-actor">
-                  {e.avatar ? (
-                    <img
-                      alt=""
-                      className="size-8 rounded-full"
-                      src={e.avatar}
-                    />
-                  ) : (
-                    <span className="avatar">{e.actor.charAt(0)}</span>
-                  )}
-                  <strong>{e.actor}</strong>
-                  <small>
-                    <time dateTime={e.createdAt}>
-                      {timeline
-                        ? date(e.createdAt)
-                        : new Date(e.createdAt).toLocaleString("en-IN", {
-                            dateStyle: "medium",
-                            timeStyle: "short",
-                            timeZone: "Asia/Kolkata",
-                          }) + " IST"}
-                    </time>
-                  </small>
+              <div className="note-item" key={e.id}>
+                <div className="note-header">
+                  <NoteAuthor
+                    name={e.actor}
+                    stamp={
+                      <time dateTime={e.createdAt} title={date(e.createdAt)}>
+                        {new Date(e.createdAt).toLocaleString("en-US", {
+                          timeZone: "Asia/Kolkata",
+                          month: "short",
+                          day: "numeric",
+                          hour: "numeric",
+                          minute: "2-digit",
+                        })}{" "}
+                        IST
+                      </time>
+                    }
+                  />
                 </div>
-                {body}
-              </article>
+                {e.kind !== "Progress" && (
+                  <div className="note-time">{e.kind}</div>
+                )}
+                {e.note && (
+                  <ExpandableText className="note-content" text={e.note} />
+                )}
+                {context}
+                {file}
+              </div>
             );
           })}
           {timeline && !data.more && p.initialization && (
-            <article className="pj-box pj-stack">
-              <strong>System · Project pipeline initialized</strong>
-              <small>{date(p.initialization.at)}</small>
-              <div className="pj-row flex-wrap">
-                <span className="pj-chip">{p.initialization.stage}</span>
-                <span className="pj-chip">{p.initialization.status}</span>
+            <ActivityEntry actor="System" at={p.initialization.at} connected>
+              <strong>System</strong> initialized the project pipeline
+              <div className="note-time">
+                {p.initialization.stage} · {p.initialization.status}
               </div>
-            </article>
+            </ActivityEntry>
           )}
           {timeline && !data.more && (
-            <article className="pj-box pj-stack">
-              <strong className="pj-row">
-                <GitBranch size={16} /> Lead converted to project ·{" "}
-                {p.convertedBy}
-              </strong>
-              <small>{date(p.createdAt)}</small>
-              <More>
-                <Conversion p={p} />
-              </More>
-            </article>
+            <ActivityEntry
+              actor={p.convertedBy}
+              at={p.createdAt}
+              connected={false}
+            >
+              <strong>{p.convertedBy}</strong> · Lead converted to project
+              <div>
+                <More>
+                  <Conversion p={p} />
+                </More>
+              </div>
+            </ActivityEntry>
           )}
           {(page > 1 || data.more) && (
             <div className="pj-row">

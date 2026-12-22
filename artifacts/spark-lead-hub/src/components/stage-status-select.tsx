@@ -1,6 +1,6 @@
 import React from "react";
 import { Check } from "lucide-react";
-import { usePipelineStages, type PipelineStage } from "@/hooks/use-pipeline";
+import { usePipelineStages } from "@/hooks/use-pipeline";
 import { CustomSelect } from "./custom-select";
 
 interface StageStatusSelectProps {
@@ -65,13 +65,14 @@ export function StageStatusSelect({
 
 /* ─── Pipeline Progress Bar — compact dot+connector design ─── */
 interface PipelineProgressBarProps {
-  stages: PipelineStage[];
+  stages: {id:string;isActive:boolean;sortOrder:number;displayName:string;color:string;statuses:{id:string;displayName:string}[]}[];
+  visited?: string[];
   currentStageId?: string | null;
   currentStatusId?: string | null;
 }
 
 export function PipelineProgressBar({
-  stages,
+  stages, visited,
   currentStageId,
   currentStatusId,
 }: PipelineProgressBarProps) {
@@ -79,11 +80,11 @@ export function PipelineProgressBar({
   const currentIndex = activeStages.findIndex((s) => s.id === currentStageId);
 
   return (
-    <div className="pipeline-bar" role="progressbar">
+    <div className="pipeline-bar" role="progressbar" tabIndex={visited ? 0 : undefined} aria-label={visited ? "Project progress" : undefined}>
       {activeStages.map((stage, i) => {
-        const isPast    = i < currentIndex;
+        const isPast = visited ? stage.id !== currentStageId && visited.includes(stage.id) : i < currentIndex;
         const isCurrent = stage.id === currentStageId;
-        const isFuture  = i > currentIndex;
+        const isFuture = !isCurrent && !isPast;
         const isLast    = i === activeStages.length - 1;
         const currentStatus = isCurrent
           ? stage.statuses.find((s) => s.id === currentStatusId)
@@ -92,7 +93,7 @@ export function PipelineProgressBar({
         return (
           <React.Fragment key={stage.id}>
             {/* ── Step block ── */}
-            <div className={`pb-step ${isPast ? "past" : ""} ${isCurrent ? "current" : ""} ${isFuture ? "future" : ""}`}>
+            <div title={stage.displayName} aria-current={isCurrent ? "step" : undefined} className={`pb-step ${isPast ? "past" : ""} ${isCurrent ? "current" : ""} ${isFuture ? "future" : ""}`}>
               <div
                 className="pb-dot"
                 style={isCurrent || isPast ? { background: stage.color, borderColor: stage.color } : {}}

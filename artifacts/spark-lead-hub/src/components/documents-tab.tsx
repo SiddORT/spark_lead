@@ -1,8 +1,9 @@
+import {UploadControl,EmptyDocuments} from "./drawer-presentation";
 import { failureMessage, responseMessage } from "@/lib/feedback";
 import { useState, useRef, useEffect } from "react";
 import {
   GitBranch, CircleDot, File, FileText, FileSpreadsheet, FileImage, FileVideo, FileAudio, FileArchive,
-  Presentation, CloudUpload, Trash2, ExternalLink, Download, Loader2, FolderOpen,
+  Presentation, Trash2, ExternalLink, Download, Loader2,
   type LucideIcon,
 } from "lucide-react";
 import { useAuth } from "./auth-provider";
@@ -217,28 +218,7 @@ export function DocumentsTab({ leadId, leadStageName, leadStatusName, token }: D
           onChange={handleFileSelect}
           accept="*/*"
         />
-        <button
-          className="btn btn-primary btn-sm"
-          onClick={() => fileInputRef.current?.click()}
-          disabled={!canEdit || uploading || state !== "ready"}
-          type="button"
-          title="Upload files to this lead"
-          style={{ display: "flex", alignItems: "center", gap: 6 }}
-        >
-          {uploading ? <Loader2 size={14} className="spin" /> : <CloudUpload size={15} />}
-          {uploading ? "Uploading…" : "Upload Files"}
-        </button>
-        {/* Context chips — what stage/status will be tagged on uploaded files */}
-        {(leadStageName || leadStatusName) && (
-          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-            {leadStageName && (
-              <span className="docs-context-chip is-stage"><GitBranch size={12} /> {leadStageName}</span>
-            )}
-            {leadStatusName && (
-              <span className="docs-context-chip is-status"><CircleDot size={12} /> {leadStatusName}</span>
-            )}
-          </div>
-        )}
+        <UploadControl stage={leadStageName} status={leadStatusName} busy={uploading} disabled={!canEdit || uploading || state!=="ready"} choose={()=>fileInputRef.current?.click()} title="Upload files to this lead"/>
       </div>}
 
       {/* Document list */}
@@ -250,17 +230,7 @@ export function DocumentsTab({ leadId, leadStageName, leadStatusName, token }: D
           <div>Loading documents…</div>
         </div>
       ) : docs.length === 0 ? (
-        <div style={{
-          padding: "var(--sp-10)", textAlign: "center",
-          color: "var(--text-muted)", display: "flex", flexDirection: "column",
-          alignItems: "center", gap: "var(--sp-3)",
-        }}>
-          <FolderOpen size={32} style={{ opacity: 0.22 }} />
-          <div style={{ fontSize: "var(--text-sm)", fontWeight: 600, color: "var(--text-secondary)" }}>No documents uploaded yet</div>
-          <div style={{ fontSize: "var(--text-xs)", maxWidth: 240, lineHeight: 1.5 }}>
-            {canEdit ? "Upload proposals, agreements, or supporting files for this lead." : "No documents have been added."}
-          </div>
-        </div>
+        <EmptyDocuments>{canEdit ? "Upload proposals, agreements, or supporting files for this lead." : "No documents have been added."}</EmptyDocuments>
       ) : (
         <div className="docs-list">
           {docs.map((doc) => {
