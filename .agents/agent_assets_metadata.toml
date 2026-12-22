@@ -259,3 +259,17 @@ mtime_ms = 1797934666646
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/e1135722-999c-46de-be50-35d23cd86fd3/43e8a4c8-8750-46ae-9d36-74adf0322c62"
 storage_version_token = "1797934677619993"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "Xk29Ma70Vzp7JX3QkV1dL"
+uri = "file://generated-artifacts/SparkLead-Composer-Highlight.zip"
+type = "unspecified"
+title = "Project Update and note highlight verification"
+description = "16 screenshots, highlight timing, reminder checks, regression results, data integrity comparison and updated acceptance ledger."
+logical_id = "fc42416b-8f7b-4ae7-8d51-a0faa5773e0b"
+content_hash = "sha256:3179aec8d009c8047fd19aa202abd03edc1d83953340a3c8451e518611a6bc04"
+size = 792093
+mtime_ms = 1797936513057
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/fc42416b-8f7b-4ae7-8d51-a0faa5773e0b/9f319d92-7342-41ad-8921-6d81a5f55652"
+storage_version_token = "1797936524411357"
+content_type = "application/octet-stream"

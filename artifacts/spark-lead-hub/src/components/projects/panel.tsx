@@ -456,12 +456,14 @@ function Update({
     revision: p.revision,
     requestId: crypto.randomUUID(),
   });
+  // A date-only submission can be made before the first field edit.
+  const [defaultRequestId, renewRequestId] = useState(() => crypto.randomUUID());
   const d: Draft = draft ?? {
     stageId: p.stageId,
     statusId: p.statusId,
     revision: p.revision,
     note: "",
-    requestId: "",
+    requestId: defaultRequestId,
     followDate:
       maySchedule && !isTerminal(p.delivery?.lifecycle)
         ? suggestedFollowDate(today)
@@ -507,6 +509,7 @@ function Update({
           });
           cache.invalidateQueries({ queryKey: ["/api/projects/reminders"] });
           setInvalidDate(false);
+          renewRequestId(crypto.randomUUID());
           set(null);
           fail("");
           toast.success("Project updated");
@@ -683,7 +686,6 @@ function Update({
                 set={set}
                 invalid={invalidDate}
                 setInvalid={setInvalidDate}
-                busy={save.isPending}
               />
             )}
             <button
@@ -694,12 +696,9 @@ function Update({
                 (!can("update") && changed) ||
                 (scheduling &&
                   (invalidDate ||
-                    !!(
-                      d.followDate &&
-                      (scheduleError(d.followDate, today) || !d.assignedTo)
-                    ))) ||
+                    !!(d.followDate && scheduleError(d.followDate, today)))) ||
                 !!(needed && !can(needed)) ||
-                (!changed && !(scheduling && d.followDate && d.assignedTo))
+                (!changed && !(scheduling && d.followDate))
               }
               onClick={submit}
             >

@@ -8,7 +8,8 @@ import {
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dateOnly, validateDates, terminal, revision } from "./lib/delivery";
-import { schedule } from "./lib/project-reminders";
+import { schedule, remindersFor } from "./lib/project-reminders";
+import type { Tx } from "./lib/conversion";
 import type { Project } from "@workspace/api-zod";
 import { randomUUID } from "node:crypto";
 
@@ -130,4 +131,34 @@ test("only a new schedule must meet the IST lower bound", () => {
   schedule([past], { ...past, date: projectDay() });
   schedule([past], { ...past, id: randomUUID(), date: nextDay(projectDay()) });
   assert.equal(past.date, "2001-01-01");
+});
+
+test("new reminders use only the eligible authenticated creator, even with a legacy recipient", async () => {
+  const user = { userId: randomUUID(), role: "admin", email: "" };
+  const other = randomUUID();
+  const project = { id: randomUUID(), reminders: [] } as unknown as Project;
+  const body = {
+    requestId: randomUUID(), revision: 0, stageId: null, statusId: null,
+    note: "Check delivery", followDate: nextDay(projectDay()), assignedTo: other,
+  };
+  // Exercise the existing recipient intersection without changing real users or permissions.
+  const txFor = (active: boolean) => {
+    const rows = [
+      [{ owner_id: other, handler_id: null }],
+      [{ user_id: user.userId }],
+      [{ id: other, name: "Owner" }, ...(active ? [{ id: user.userId, name: "Creator" }] : [])],
+    ];
+    return { execute: async () => ({ rows: rows.shift() }) } as unknown as Tx;
+  };
+  await assert.rejects(remindersFor(txFor(false), user, project, body), /not eligible/);
+  assert.equal(project.reminders?.length, 0);
+  const saved = await remindersFor(txFor(true), user, project, body);
+  assert.equal(saved.reminders[0].assignee, user.userId);
+  assert.equal(saved.reminders[0].name, "Creator");
+  const snapshot = structuredClone(saved.reminders);
+  const cleared = await remindersFor(txFor(true), user, project, {
+    ...body, assignedTo: undefined, followDate: undefined,
+  });
+  assert.deepEqual(cleared.reminders, snapshot);
+  await assert.rejects(remindersFor(txFor(true), user, project, body, "Completed"), /Terminal/);
 });

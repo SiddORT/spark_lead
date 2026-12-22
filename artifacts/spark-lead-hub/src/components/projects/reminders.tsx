@@ -10,7 +10,6 @@ import type {
 import { NoteDate, NoteAuthor } from "../drawer-presentation";
 import { formatFullDate } from "@/lib/utils";
 import { X } from "lucide-react";
-import { UpdateChoice } from "./update-choice";
 import { People } from "./details";
 import { useDelivery, type Person } from "./data";
 import { toast } from "sonner";
@@ -20,7 +19,6 @@ export function Schedule({
   value,
   set,
   rescheduling = false,
-  busy,
   invalid,
   setInvalid,
 }: {
@@ -28,7 +26,6 @@ export function Schedule({
   value: ProjectProgress;
   set: (v: ProjectProgress) => void;
   rescheduling?: boolean;
-  busy?: boolean;
   invalid: boolean;
   setInvalid: (v: boolean) => void;
 }) {
@@ -46,7 +43,7 @@ export function Schedule({
   const q = useQuery<Person[]>({
     queryKey: ["/api/projects/recipients", p.id, p.revision],
     queryFn: () => request(p.id + "/recipients"),
-    enabled: !!value.followDate,
+    enabled: rescheduling && !!value.followDate,
   });
   const props = {
     "aria-label": "Next follow-up (IST)",
@@ -100,19 +97,6 @@ export function Schedule({
           )}
         </NoteDate>
         {alert}
-        {value.followDate &&
-          (q.isError ? (
-            <span role="alert">Unable to load recipients</span>
-          ) : (
-            <UpdateChoice
-              label="Follow-up assigned to"
-              value={value.assignedTo}
-              options={q.data || []}
-              disabled={busy || q.isLoading}
-              placeholder={q.isLoading ? "Loading…" : "Assign to… *"}
-              change={(assignedTo) => change({ assignedTo })}
-            />
-          ))}
       </>
     );
   const dateField = (

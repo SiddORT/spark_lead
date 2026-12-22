@@ -76,8 +76,14 @@ export async function remindersFor(
     return { reminders, notice: "" };
   }
   (await rights(user))("manage_followups");
-  const person = (await recipients(tx, p)).find((a) => a.id === b.assignedTo);
-  ensure(person, "Choose an active reader with access to this project.");
+  // Older clients may still send assignedTo. Only the authenticated creator can
+  // receive a new reminder; reassignment belongs to the reschedule endpoint.
+  const person = (await recipients(tx, p)).find((a) => a.id === user.userId);
+  ensure(
+    person,
+    "You’re not eligible to receive follow-ups for this project. Clear the date to save the update without a reminder.",
+    403,
+  );
   const r = {
     id: b.requestId,
     date: b.followDate,

@@ -728,13 +728,6 @@ body:has(.pj-panel) [data-radix-portal] {
   flex-wrap: wrap;
   gap: var(--sp-2);
 }
-.pj-composer .notes-input-footer .pj-choice {
-  flex: 1 1 94px;
-  max-width: 140px;
-  height: 30px;
-  font-size: var(--text-xs);
-  padding: 0 var(--sp-2);
-}
 .pj-composer .notes-input-footer .btn {
   margin-left: auto;
   white-space: normal;
@@ -747,11 +740,6 @@ body:has(.pj-panel) [data-radix-portal] {
   min-width: 0;
 }
 @media (max-width: 768px) {
-  .pj-composer .notes-input-footer .pj-choice {
-    flex: none;
-    max-width: 100%;
-    height: 38px;
-  }
   .pj-composer .notes-input-footer .btn {
     align-self: flex-end;
   }

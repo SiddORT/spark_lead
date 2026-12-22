@@ -213,6 +213,13 @@ function NotesSection({ leadId, targetNoteId }: { leadId: string; targetNoteId?:
   const history = useGetLeadNotes(leadId);
   const targetRef = useRef<HTMLDivElement>(null);
   const reached = useRef(false);
+  const [highlighted, setHighlighted] = useState<string>();
+  // Separate from the navigation effect: refetches must not reset the clock.
+  useEffect(() => {
+    if (!highlighted) return;
+    const timer = window.setTimeout(() => setHighlighted(undefined), 5800);
+    return () => window.clearTimeout(timer);
+  }, [highlighted]);
   // Never flash a previously cached note while checking a targeted link.
   const checkingTarget = !!targetNoteId && !reached.current && history.fetchStatus !== 'idle';
   const notes = history.isError || checkingTarget ? undefined : history.data;
@@ -273,20 +280,21 @@ function NotesSection({ leadId, targetNoteId }: { leadId: string; targetNoteId?:
     }
     const body=item.closest<HTMLElement>('.sheet-body');
     if(!body)return;
+    let cancelled = false;
     const frame=requestAnimationFrame(()=>{
       const observer=new IntersectionObserver(entries=>{
-        if(!entries.some(entry=>entry.isIntersecting))return;
+        if(cancelled || reached.current || !entries.some(entry=>entry.isIntersecting))return;
         observer.disconnect();
         reached.current=true;
         item.focus({preventScroll:true});
-        item.classList.add('fu-target');
+        setHighlighted(targetNoteId);
       },{root:body});
       body.scrollTop+=item.getBoundingClientRect().top-body.getBoundingClientRect().top-16;
       observer.observe(item);
       stop=()=>observer.disconnect();
     });
     let stop=()=>{};
-    return ()=>{cancelAnimationFrame(frame);stop()};
+    return ()=>{cancelled = true;cancelAnimationFrame(frame);stop()};
   },[targetNoteId,notes,history.isFetching,noteSearch,queryClient]);
   const filteredNotes = noteSearch.trim()
     ? allNotes.filter((n) => n.content.toLowerCase().includes(noteSearch.toLowerCase()))
@@ -340,7 +348,7 @@ function NotesSection({ leadId, targetNoteId }: { leadId: string; targetNoteId?:
           </div>
         ) : (
           filteredNotes.map((n) => (
-            <div key={n.id} className="note-item" data-note-id={n.id} ref={targetNoteId===n.id?targetRef:undefined} tabIndex={targetNoteId===n.id?-1:undefined}>
+            <div key={n.id} className={highlighted === n.id ? "note-item fu-target" : "note-item"} data-note-id={n.id} ref={targetNoteId===n.id?targetRef:undefined} tabIndex={targetNoteId===n.id?-1:undefined}>
               <div className="note-header">
                 <NoteAuthor name={n.authorName} stamp={targetNoteId ? new Date(n.createdAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})+' IST' : format(new Date(n.createdAt), "MMM d, h:mm a")}/>
                 <div style={{ display: "flex", alignItems: "center", gap: "var(--sp-2)" }}>
@@ -1356,6 +1364,7 @@ export function LeadDetailSheet({
   const { users } = useUserMap();
   const queryClient                    = useQueryClient();
   const { data: pipelineStages = [] }  = usePipelineStages();
+  const [leftTargetTab, setLeftTargetTab] = useState(false);
   const [activeTab, setActiveTab]      = useState<"details" | "notes" | "timeline" | "documents">("notes");
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const canDelete = hasPermission("leads", "delete");
@@ -1396,6 +1405,7 @@ export function LeadDetailSheet({
     if (bodyRef.current) bodyRef.current.scrollTop = 0;
     if (!open) return;
     const target = new URLSearchParams(window.location.search);
+    setLeftTargetTab(false);
     const tab = targetNoteId ? "notes" : target.get("lead") === leadId ? target.get("tab") : null;
     setActiveTab(tab === "details" || tab === "timeline" || tab === "documents" ? tab : "notes");
     setConfirmingDelete(false);
@@ -1760,7 +1770,10 @@ export function LeadDetailSheet({
             { id: "documents", label: "Documents",      icon: <Folder size={13} /> },
           ].filter(tab => tab.id !== "documents" || canSeeFiles).map((tab) => (
             <DrawerTab key={tab.id} active={activeTab===tab.id}
-              onClick={() => setActiveTab(tab.id as "details" | "notes" | "timeline" | "documents")}
+              onClick={() => {
+                if (tab.id !== "notes") setLeftTargetTab(true);
+                setActiveTab(tab.id as "details" | "notes" | "timeline" | "documents");
+              }}
               type="button"
             >
               {tab.icon}
@@ -1812,7 +1825,7 @@ export function LeadDetailSheet({
               token={token ?? ""}
             />
           ) : (
-            <NotesSection key={lead.id} leadId={lead.id} targetNoteId={targetNoteId} />
+            <NotesSection key={`${lead.id}:${targetNoteId ?? ""}`} leadId={lead.id} targetNoteId={leftTargetTab ? undefined : targetNoteId} />
           )}
         </div>
       </div>
