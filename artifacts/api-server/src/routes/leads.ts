@@ -466,7 +466,7 @@ router.post("/", requireAuth, requirePermission("leads", "create"), async (req: 
 
     await db.transaction(async (tx) => {
       await validateAssignments(tx, data);
-      await validateLeadStep(tx,data.pipelineStageId||null,data.pipelineStatusId||null);
+      const isWon = await validateLeadStep(tx, data.pipelineStageId || null, data.pipelineStatusId || null);
       await tx.insert(leadsTable).values({
         id: leadId,
         leadName: data.leadName,
@@ -510,7 +510,9 @@ router.post("/", requireAuth, requirePermission("leads", "create"), async (req: 
       throw new ProjectError("This draft was already saved. No duplicate was created. Check the Dashboard before making further changes.", 409);
     }
 
-    await syncLead(tx,leadId,req.user!.userId);
+    // A newly inserted lead has no prior project to seal. Only a Won status
+    // needs project conversion here; edits still reconcile existing projects.
+    if (isWon) await syncLead(tx, leadId, req.user!.userId);
     });
     const lead = await getLeadWithRelations(leadId);
     res.status(201).json(formatLead(lead));

@@ -46,7 +46,9 @@ export async function validateLeadStep(
       : null;
     if (!item?.isActive || item.stageId !== stage)
       throw new ProjectError("Choose a lead status from the selected stage.");
+    return item.isWon;
   }
+  return false;
 }
 // One immutable conversion event per lead, represented by the project itself.
 export async function convert(
