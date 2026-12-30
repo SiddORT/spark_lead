@@ -1,3 +1,4 @@
+import { parseNewLead } from "../lib/new-lead";
 import {GetLatestLeadNotesQueryParams, GetLatestLeadNotesResponse} from '@workspace/api-zod';
 import {notifyFollowUp,watchFollowUp} from '../lib/follow-up-signals';
 import {type Tx, validId, validateLeadStep,syncLead,ProjectError} from "../lib/conversion";
@@ -166,15 +167,15 @@ function leadScope({role, userId}: NonNullable<AuthRequest['user']>) {
 }
 
 
-async function getLeadWithRelations(leadId: string) {
-  const lead = await db
+async function getLeadWithRelations(leadId: string, reader: Pick<Tx, "select"> = db) {
+  const lead = await reader
     .select()
     .from(leadsTable)
     .where(eq(leadsTable.id, leadId))
     .limit(1);
   if (!lead[0]) return null;
 
-  const linkedCompanies = await db
+  const linkedCompanies = await reader
     .select({ company: companiesTable })
     .from(leadCompaniesTable)
     .leftJoin(companiesTable, eq(leadCompaniesTable.companyId, companiesTable.id))
@@ -182,7 +183,7 @@ async function getLeadWithRelations(leadId: string) {
 
   let serviceName: string | null = null;
   if (lead[0].serviceId) {
-    const svc = await db
+    const svc = await reader
       .select()
       .from(servicesTable)
       .where(eq(servicesTable.id, lead[0].serviceId))
@@ -192,18 +193,18 @@ async function getLeadWithRelations(leadId: string) {
 
   let stageInfo: any = null;
   if (lead[0].pipelineStageId) {
-    const st = await db.select().from(pipelineStagesTable).where(eq(pipelineStagesTable.id, lead[0].pipelineStageId!)).limit(1);
+    const st = await reader.select().from(pipelineStagesTable).where(eq(pipelineStagesTable.id, lead[0].pipelineStageId!)).limit(1);
     stageInfo = st[0] || null;
   }
 
   let statusInfo: any = null;
   if (lead[0].pipelineStatusId) {
-    const st = await db.select().from(pipelineStatusesTable).where(eq(pipelineStatusesTable.id, lead[0].pipelineStatusId!)).limit(1);
+    const st = await reader.select().from(pipelineStatusesTable).where(eq(pipelineStatusesTable.id, lead[0].pipelineStatusId!)).limit(1);
     statusInfo = st[0] || null;
   }
 
   // Compute activeFollowUpDate from latest note with a followUpDate set
-  const latestNoteWithDate = await db
+  const latestNoteWithDate = await reader
     .select({ followUpDate: leadNotesTable.followUpDate })
     .from(leadNotesTable)
     .where(and(eq(leadNotesTable.leadId, leadId), sql`${leadNotesTable.followUpDate} IS NOT NULL`))
@@ -460,11 +461,10 @@ router.post("/", requireAuth, requirePermission("leads", "create"), async (req: 
     // One creation event per actor and submission. Its unique key is claimed
     // inside the lead transaction so even concurrent retries roll back fully.
     const eventId = key ? uuidv5(`lead-create:${key.toLowerCase()}`, req.user!.userId) : uuidv4();
-    const { companyIds: rawCompanyIds, ...data } = req.body;
-    const companyIds: string[] = [...new Set<string>((rawCompanyIds || []).filter(Boolean))];
+    const { companyIds, ...data } = parseNewLead(req.body);
     const leadId = uuidv4();
 
-    await db.transaction(async (tx) => {
+    const response = await db.transaction(async (tx) => {
       await validateAssignments(tx, data);
       const isWon = await validateLeadStep(tx, data.pipelineStageId || null, data.pipelineStatusId || null);
       await tx.insert(leadsTable).values({
@@ -482,43 +482,51 @@ router.post("/", requireAuth, requirePermission("leads", "create"), async (req: 
         company: data.company || null,
         leadOwner: data.leadOwner || null,
         dealHandler: data.dealHandler || null,
-        dealValue: data.dealValue === 0 ? "0" : data.dealValue || null,
+        dealValue: data.dealValue || null,
         finalValue: data.finalValue == null ? null : String(data.finalValue),
         closureNote: data.closureNote || null,
         followUpDate: data.followUpDate || null,
         nextAction: data.nextAction || null,
         sourceContext: data.sourceContext || null,
+      });
+
+      if (companyIds && companyIds.length > 0) {
+        await tx.insert(leadCompaniesTable).values(
+          companyIds.map((cId: string) => ({
+            id: uuidv4(),
+            leadId,
+            companyId: cId,
+          }))
+        );
+      }
+
+      const [created] = await tx.insert(leadActivitiesTable).values({
+        id: eventId,
+        leadId,
+        userId: req.user!.userId,
+        action: "created",
+      }).onConflictDoNothing({ target: leadActivitiesTable.id }).returning({ id: leadActivitiesTable.id });
+      if (!created) {
+        throw new ProjectError("This draft was already saved. No duplicate was created. Check the Dashboard before making further changes.", 409);
+      }
+
+      // A newly inserted lead has no prior project to seal. Only a Won status
+      // needs project conversion here; edits still reconcile existing projects.
+      if (isWon) await syncLead(tx, leadId, req.user!.userId);
+      const lead = await getLeadWithRelations(leadId, tx);
+      if (!lead) throw new Error("Created lead could not be read");
+      return formatLead(lead);
     });
-
-    if (companyIds && companyIds.length > 0) {
-      await tx.insert(leadCompaniesTable).values(
-        companyIds.map((cId: string) => ({
-          id: uuidv4(),
-          leadId,
-          companyId: cId,
-        }))
-      );
-    }
-
-    const [created] = await tx.insert(leadActivitiesTable).values({
-      id: eventId,
-      leadId,
-      userId: req.user!.userId,
-      action: "created",
-    }).onConflictDoNothing({ target: leadActivitiesTable.id }).returning({ id: leadActivitiesTable.id });
-    if (!created) {
-      throw new ProjectError("This draft was already saved. No duplicate was created. Check the Dashboard before making further changes.", 409);
-    }
-
-    // A newly inserted lead has no prior project to seal. Only a Won status
-    // needs project conversion here; edits still reconcile existing projects.
-    if (isWon) await syncLead(tx, leadId, req.user!.userId);
-    });
-    const lead = await getLeadWithRelations(leadId);
-    res.status(201).json(formatLead(lead));
+    res.status(201).json(response);
   } catch (err) {
     if(err instanceof ProjectError){res.status(err.status).json({message:err.message});return;}
-    req.log.error({ err }, "Create lead error");
+    const error = err as { cause?: { code?: string }; code?: string };
+    const code = error.cause?.code ?? error.code;
+    if (code === "23503") {
+      res.status(400).json({ message: "A selected record no longer exists. Refresh and select it again." });
+      return;
+    }
+    req.log.error({ code }, "Create lead error");
     res.status(500).json({ message: "Internal server error" });
   }
 });

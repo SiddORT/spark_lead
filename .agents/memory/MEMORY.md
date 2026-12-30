@@ -8,3 +8,4 @@
 - [Directory queries](directory-queries.md) — check single-table Drizzle subqueries against actual role data, not only the joined query.
 - [Reporting and access decisions](approval-boundaries.md) — current-state metrics and record-policy changes require separate approvals.
 - [Drawer consistency](drawer-consistency.md) — Lead Details is the approved visual reference; compare actual paired renders, not just CSS.
+- [SparkLead VPS](sparklead-vps.md) — the GoDaddy deployment is separate from Replit; verify which public hostname is in use.

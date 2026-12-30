@@ -39,16 +39,16 @@ app.listen(port, "0.0.0.0", async (err) => {
   }
 
   logger.info({ port }, "🚀 Server listening on 0.0.0.0");
-  logger.info(`🌍 NODE_ENV: ${process.env.NODE_ENV || "development"}`);
-  logger.info(`🔗 FRONTEND_URL: ${process.env.FRONTEND_URL || "(not set)"}`);
-  logger.info(`📊 Health check: http://localhost:${port}/api/health`);
 
   // Run all seeds sequentially, awaiting each so errors appear in logs
   await seedInitialAdmin();
   await seedDefaultPermissions();
   await seedPipelineStages();
-  await fixDuplicateLeadCompanies();
-  await fixMissingResolvedAt();
+  // Never delete associations or backfill existing leads on a routine restart.
+  if (process.env.RUN_LEGACY_LEAD_REPAIRS === "true") {
+    await fixDuplicateLeadCompanies();
+    await fixMissingResolvedAt();
+  }
 
   // Verify email service (non-blocking — warn but don't fail startup)
   verifyEmailConnection().then((ok) => {

@@ -1,4 +1,5 @@
-import express, { type Express } from "express";
+import express, { type Express, type ErrorRequestHandler } from "express";
+import { originPolicy } from "./lib/cors-policy";
 import cors from "cors";
 import pinoHttp from "pino-http";
 import router from "./routes";
@@ -26,46 +27,34 @@ app.use(
   }),
 );
 
-// ── CORS ────────────────────────────────────────────────────────────────────
-// Allow the Vite dev server, the preview/published Replit domains, and any
-// explicit FRONTEND_URL set in secrets.
-const allowedOrigins: Array<string | RegExp> = [
-  "http://localhost:5173",
-  "http://localhost:3000",
-  /\.repl\.co$/,
-  /\.replit\.dev$/,
-  /\.kirk\.repl\.co$/,
-  /\.replit\.app$/,
-];
-if (process.env.FRONTEND_URL) {
-  allowedOrigins.push(process.env.FRONTEND_URL);
-}
+const isAllowed = originPolicy(process.env);
+const blockedOrigin = new Error("Origin not allowed");
 
-app.use(
-  cors({
-    origin: (origin, callback) => {
-      // Allow no-origin requests (curl, Postman, server-to-server)
-      if (!origin) return callback(null, true);
-
-      const allowed = allowedOrigins.some((pattern) =>
-        typeof pattern === "string" ? origin === pattern : pattern.test(origin),
-      );
-
-      if (allowed) return callback(null, true);
-
-      logger.warn({ origin }, "CORS blocked origin");
-      callback(new Error(`CORS: origin ${origin} not allowed`));
-    },
-    credentials: true,
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
-  }),
-);
-
-// Handle preflight for all routes (Express 5 requires named wildcards)
-app.options("/{*path}", cors() as any);
+// The same policy handles OPTIONS and actual requests. Return the original
+// allowed origin to the browser, not the normalized comparison string.
+app.use(cors({
+  origin(origin, callback) {
+    if (origin === undefined) return callback(null, false);
+    if (!isAllowed(origin)) return callback(blockedOrigin);
+    callback(null, origin);
+  },
+  credentials: true,
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "Idempotency-Key"],
+}));
 
 app.use(express.json());
+const requestError: ErrorRequestHandler = (err, req, res, next) => {
+  if (err === blockedOrigin) {
+    res.status(403).json({ message: "Origin not allowed." });
+  } else if (err.type === "entity.parse.failed") {
+    req.log.warn("Invalid JSON request");
+    res.status(400).json({ message: "Invalid JSON request body." });
+  } else {
+    next(err);
+  }
+};
+app.use(requestError);
 app.use(express.urlencoded({ extended: true }));
 
 app.use("/api", router);

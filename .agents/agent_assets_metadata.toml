@@ -273,3 +273,17 @@ mtime_ms = 1797936513057
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/fc42416b-8f7b-4ae7-8d51-a0faa5773e0b/9f319d92-7342-41ad-8921-6d81a5f55652"
 storage_version_token = "1797936524411357"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "gAYSYB7q3iP7KZSxB2oH4"
+uri = "file://generated-artifacts/SparkLead-VPS.zip"
+type = "unspecified"
+title = "SparkLead VPS fix and deployment instructions"
+description = "API source patches, backup and deployment commands, public checks and signed-in verification steps."
+logical_id = "39bb096c-3558-4573-8115-63d3be796d42"
+content_hash = "sha256:53f730bf4de1edacb35d62904e71252dd64dd2082a74550f06aa920719ec7285"
+size = 15942
+mtime_ms = 1798629067442
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:2e66edbc-537b-445c-b35a-47e113c73b04/39bb096c-3558-4573-8115-63d3be796d42/3afd7852-d9de-4123-bbf8-a1c3d42ebc9c"
+storage_version_token = "1798629080561927"
+content_type = "application/octet-stream"
